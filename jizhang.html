@@ -403,6 +403,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     else{
       if(!Array.isArray(o.cats.exp))o.cats.exp=JSON.parse(JSON.stringify(DEF_CATS.exp));
       if(!Array.isArray(o.cats.inc))o.cats.inc=JSON.parse(JSON.stringify(DEF_CATS.inc));
+      // 补齐新增的默认分类（如副业 side），老用户本地缓存才不会显示"未分类"
+      ['exp','inc'].forEach(function(t){
+        var have={};(o.cats[t]||[]).forEach(function(c){have[c.id]=1;});
+        (DEF_CATS[t]||[]).forEach(function(c){if(!have[c.id])o.cats[t].push(JSON.parse(JSON.stringify(c)));});
+      });
     }
     if(!Array.isArray(o.accounts)||!o.accounts.length)o.accounts=JSON.parse(JSON.stringify(DEF_ACCOUNTS));
     if(!Array.isArray(o.books)||!o.books.length)o.books=[{id:'daily',name:'日常账本',icon:'📒'}];
