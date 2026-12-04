@@ -1257,7 +1257,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
   async function gistPull(silent){
     if(!gistEnabled()){if(!silent)toast('请先填写 GitHub Token 并保存配置');return;}
     const id=gistId();if(!id){if(!silent)toast('还没有 Gist，请先上传到 Gist');return;}
-    if(!silent&&!confirm('将从 Gist 恢复数据并覆盖本机当前所有记录。\n本机未上传的改动会丢失，确定继续？'))return;
+    // 去掉原生 confirm：沙箱环境会拦截弹窗导致恢复流程中断。点按钮即明确授权。
     try{
       const r=await fetch('https://api.github.com/gists/'+id,{headers:gistHeaders()});
       if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||('HTTP '+r.status));}
@@ -1287,12 +1287,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
       const content=(f[GIST_FILE]&&f[GIST_FILE].content)!=null?f[GIST_FILE].content:((f['state.json']&&f['state.json'].content)||null);
       if(!content)return;
       const remote=JSON.parse(content);
-      const last=localStorage.getItem(LAST_PUSH_KEY);
-      const cur=JSON.stringify(state);
-      if(last&&last!==cur){
-        if(silent)return;
-        if(!confirm('本机有尚未同步到云端的改动，是否用云端版本覆盖本机？'))return;
-      }
+      // 以 Gist 为权威数据源：远端记录数 >= 本机时直接覆盖（支持卢比脚本直接写库）。
+      // 仅当本机记录明显更多（存在未上传的新记录）时才跳过，避免误覆盖本机新增。
+      const remoteN=(remote.records||[]).length, localN=(state.records||[]).length;
+      if(localN>remoteN){ if(!silent)gistSetStatus('本机记录比云端多，请先上传到 Gist 再恢复'); return; }
       state=normalizeState(remote);
       localStorage.setItem(KEY,JSON.stringify(state));
       localStorage.setItem(LAST_PUSH_KEY,JSON.stringify(state));
