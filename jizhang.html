@@ -132,6 +132,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
   .ymsel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 18px 2px}
   .ymsel-s{appearance:none;-webkit-appearance:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 30px 8px 12px;font-size:14px;color:var(--ink);cursor:pointer;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%239AA0AC'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
   .ymsel-s:focus{outline:none;border-color:var(--brand)}
+  /* 明细筛选栏 */
+  .fbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 18px 2px}
+  .fbar-sel{appearance:none;-webkit-appearance:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 30px 8px 12px;font-size:14px;color:var(--ink);cursor:pointer;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%239AA0AC'/></svg>");background-repeat:no-repeat;background-position:right 12px center;max-width:100%}
+  .fbar-sel:focus{outline:none;border-color:var(--brand)}
+  .fbar-reset{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;font-size:13px;color:var(--brand);cursor:pointer;white-space:nowrap}
+  .fbar-sum{display:flex;gap:16px;flex-wrap:wrap;margin:8px 18px 0;font-size:13px;color:var(--ink-2)}
+  .fbar-sum b{font-weight:700}
+  .fbar-sum .e{color:var(--exp)}
+  .fbar-sum .i{color:var(--inc)}
+  .fbar-note{font-size:12px;color:var(--ink-3);margin:6px 18px 0}
 .budget-row{padding:8px 14px}
 .budget-row .bt{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
 .budget-row .bt .used{color:var(--exp);font-weight:600}
@@ -442,6 +452,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
   // ---------- 全局状态 ----------
   let state=null;
   let curTab='home';
+  let detailFilter={type:'all',cat:'all',from:'',to:''};
   let sheet={open:false,type:'exp',amount:'',catId:null,date:todayStr(),time:nowTimeStr(),account:'wechat',note:'',editId:null};
 
   // ---------- 渲染：顶栏 ----------
@@ -640,24 +651,61 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     });
   }
 
-  // 明细：按月大分组 → 月内按「账目发生日」小分组（补记的记录归到其日期组）
+  // 明细：筛选栏（分类 + 时间）→ 筛选后平铺列出全部匹配记录 + 合计
+  function detailMatches(r,f){
+    if(f.type!=='all'&&r.type!==f.type)return false;
+    if(f.cat!=='all'&&r.cat!==f.cat)return false;
+    const ym=r.date.slice(0,7);
+    if(f.from&&ym<f.from)return false;
+    if(f.to&&ym>f.to)return false;
+    return true;
+  }
   function renderDetail(){
-    const recs=visibleRecords().slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
-    const months=[...new Set(recs.map(r=>r.date.slice(0,7)))].sort().reverse();
-    let html='<div class="sec-t">账本：'+(state.currentBook==='all'?'全部':(bookById(state.currentBook)||{}).name)+'　共 '+recs.length+' 笔</div>';
-    if(recs.length===0){html+='<div class="empty">暂无记录</div>';return html;}
-    months.forEach(ym=>{
-      const mr=recs.filter(r=>r.date.slice(0,7)===ym);
-      const e=sumBy(mr,'exp'),i=sumBy(mr,'inc');
-      html+='<div class="day-h"><span>'+ym+'</span><span class="r">支 ¥'+fmtS(e)+'　收 ¥'+fmtS(i)+'</span></div>';
-      const days=[...new Set(mr.map(r=>r.date))].sort().reverse();
-      days.forEach(d=>{
-        const dr=mr.filter(r=>r.date===d);
-        const de=sumBy(dr.filter(r=>r.type==='exp'),'exp'),di=sumBy(dr.filter(r=>r.type==='inc'),'inc');
-        html+='<div class="day-sub"><span>'+d+' '+weekOf(d)+'</span><span class="r">支 ¥'+fmtS(de)+(di?'　收 ¥'+fmtS(di):'')+'</span></div>';
-        html+='<div class="card" style="margin-top:4px">'+dr.map(r=>recordRow(r)).join('')+'</div>';
+    const all=visibleRecords().slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+    const f=detailFilter;
+    const filtering=f.type!=='all'||f.cat!=='all'||!!f.from||!!f.to;
+    const recs=filtering?all.filter(r=>detailMatches(r,f)):all;
+    // 所有出现过的年月，供起止下拉
+    const months=[...new Set(all.map(r=>r.date.slice(0,7)))].sort().reverse();
+    // 分类下拉选项（按当前 type 展示对应分类）
+    const catList=f.type==='all'?[...(state.cats.exp||[]),...(state.cats.inc||[])]:(state.cats[f.type]||[]);
+    const catOpts=catList.map(c=>'<option value="'+c.id+'"'+(f.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+    const typeOpts=[['all','全部收支'],['exp','仅支出'],['inc','仅收入']].map(([v,n])=>'<option value="'+v+'"'+(f.type===v?' selected':'')+'>'+n+'</option>').join('');
+    const fromOpts=months.map(m=>'<option value="'+m+'"'+(f.from===m?' selected':'')+'>'+m+'</option>').join('');
+    const toOpts=months.map(m=>'<option value="'+m+'"'+(f.to===m?' selected':'')+'>'+m+'</option>').join('');
+    let html='<div class="fbar">'
+      +'<select id="dFilterType" class="fbar-sel">'+typeOpts+'</select>'
+      +'<select id="dFilterCat" class="fbar-sel"><option value="all"'+(f.cat==='all'?' selected':'')+'>全部分类</option>'+catOpts+'</select>'
+      +'<select id="dFilterFrom" class="fbar-sel"><option value="">起(全部)</option>'+fromOpts+'</select>'
+      +'<select id="dFilterTo" class="fbar-sel"><option value="">止(全部)</option>'+toOpts+'</select>'
+      +'<button class="fbar-reset" id="dFilterReset">重置</button>'
+      +'</div>';
+    const fe=sumBy(recs,'exp'),fi=sumBy(recs,'inc');
+    html+='<div class="fbar-sum"><span>共 <b>'+recs.length+'</b> 笔</span>'
+      +'<span class="e">支出 ¥<b>'+fmtS(fe)+'</b></span>'
+      +'<span class="i">收入 ¥<b>'+fmtS(fi)+'</b></span></div>';
+    if(recs.length===0){html+='<div class="empty">没有符合条件的记录</div>';return html;}
+    // 筛选后：全部平铺，不再按月分组；无筛选时按月+日分组
+    if(filtering){
+      const catObj=catById('exp',f.cat)||catById('inc',f.cat);
+      const fLabel=catObj?catObj.name:'';
+      const period=(f.from||'最早')+' ~ '+(f.to||'至今');
+      html+='<div class="fbar-note">'+period+(fLabel?' · '+fLabel:'')+'</div>';
+      html+='<div class="card" style="margin-top:6px">'+recs.map(r=>recordRow(r)).join('')+'</div>';
+    } else {
+      months.forEach(ym=>{
+        const mr=recs.filter(r=>r.date.slice(0,7)===ym);
+        const e=sumBy(mr,'exp'),i=sumBy(mr,'inc');
+        html+='<div class="day-h"><span>'+ym+'</span><span class="r">支 ¥'+fmtS(e)+'　收 ¥'+fmtS(i)+'</span></div>';
+        const days=[...new Set(mr.map(r=>r.date))].sort().reverse();
+        days.forEach(d=>{
+          const dr=mr.filter(r=>r.date===d);
+          const de=sumBy(dr.filter(r=>r.type==='exp'),'exp'),di=sumBy(dr.filter(r=>r.type==='inc'),'inc');
+          html+='<div class="day-sub"><span>'+d+' '+weekOf(d)+'</span><span class="r">支 ¥'+fmtS(de)+(di?'　收 ¥'+fmtS(di):'')+'</span></div>';
+          html+='<div class="card" style="margin-top:4px">'+dr.map(r=>recordRow(r)).join('')+'</div>';
+        });
       });
-    });
+    }
     return html;
   }
   function weekOf(d){
@@ -665,7 +713,25 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     if(p.length<3||!p[0]||!p[1]||!p[2])return '';
     return ['周日','周一','周二','周三','周四','周五','周六'][new Date(p[0],p[1]-1,p[2]).getDay()];
   }
-  function bindDetail(){bindHome();}
+  function bindDetail(){
+    bindHome();
+    const onFilter=()=>{
+      let t=document.getElementById('dFilterType').value;
+      let c=document.getElementById('dFilterCat').value;
+      const fr=document.getElementById('dFilterFrom').value;
+      const to=document.getElementById('dFilterTo').value;
+      // 切换收支类型时，若当前分类不属于该类型则重置为全部
+      if(t!=='all'&&c!=='all'){
+        const inType=(state.cats[t]||[]).some(x=>x.id===c);
+        if(!inType)c='all';
+      }
+      detailFilter={type:t,cat:c,from:fr,to:to};
+      render();
+    };
+    ['dFilterType','dFilterCat','dFilterFrom','dFilterTo'].forEach(id=>{const el=document.getElementById(id);if(el)el.onchange=onFilter;});
+    const rst=document.getElementById('dFilterReset');
+    if(rst)rst.onclick=()=>{detailFilter={type:'all',cat:'all',from:'',to:''};render();};
+  }
 
   let reportYM=ymStr(new Date());
   // 报表
