@@ -132,13 +132,19 @@
         <p>专注计时 · 番茄工作法 · 休息提醒 · 数据云同步</p>
         <div class="go">打开 →</div>
       </div>
+      <div class="card" data-open="qingti">
+        <div class="ic">⚖️</div>
+        <h3>轻体日记</h3>
+        <p>体重 · 饮食 · 拍照估热量 · 热量缺口 · 每日饮食与运动建议</p>
+        <div class="go">打开 →</div>
+      </div>
     </div>
     <div class="sync-bar">
       <button class="sync-btn" id="syncBtn"><span class="dot"></span><span id="syncBtnTxt">同步设置（未配置）</span></button>
     </div>
     <div class="foot">
       所有工具共用同一个 GitHub Gist 同步（手机/电脑共享同一份数据）<br>
-      在上方「同步设置」填一次 Token 与 Gist，待办 / 记账 / 番茄钟即自动共享，无需分别配置
+      在上方「同步设置」填一次 Token 与 Gist，待办 / 记账 / 番茄钟 / 轻体日记即自动共享，无需分别配置
     </div>
   </div>
 
@@ -156,7 +162,7 @@
   <div class="mask" id="syncMask">
     <div class="modal">
       <h3>🔄 工具集同步设置</h3>
-      <div class="hint">所有工具（待办、记账、番茄钟）共用同一个 GitHub Gist 与 Token，只需在这里配置一次，各工具自动读取。</div>
+      <div class="hint">所有工具（待办、记账、番茄钟、轻体日记）共用同一个 GitHub Gist 与 Token，只需在这里配置一次，各工具自动读取。</div>
       <div class="field"><label>GitHub Token（需 gist 权限）</label><input id="syncToken" type="password" placeholder="ghp_..."></div>
       <div class="field"><label>Gist ID（留空 = 首次上传自动创建）</label><input id="syncGistId" placeholder="如 a1b2c3d4e5"></div>
       <div class="status" id="syncStatus">未配置</div>
@@ -171,7 +177,8 @@
   var META={
     todo:{title:'📋 待办清单',tag:'Gist 同步 · 多端共享',file:'todo.html?v=5'},
     jizhang:{title:'💰 记账本',tag:'Gist 同步 · 可导出',file:'jizhang.html?v=9'},
-    pomodoro:{title:'🍅 番茄钟',tag:'专注计时 · 云同步',file:'pomodoro.html'}
+    pomodoro:{title:'🍅 番茄钟',tag:'专注计时 · 云同步',file:'pomodoro.html'},
+    qingti:{title:'⚖️ 轻体日记',tag:'Gist 同步 · 指标自动推导',file:'qingti.html?v=1'}
   };
   var home=document.getElementById('home');
   var fv=document.getElementById('frameView');
@@ -217,7 +224,7 @@
   document.getElementById('syncSave').addEventListener('click',function(){
     localStorage.setItem(SYNC_TOKEN_KEY,document.getElementById('syncToken').value.trim());
     localStorage.setItem(SYNC_ID_KEY,document.getElementById('syncGistId').value.trim());
-    document.getElementById('syncStatus').textContent='已保存 · 待办/记账/番茄钟自动共享该配置';
+    document.getElementById('syncStatus').textContent='已保存 · 待办/记账/番茄钟/轻体日记自动共享该配置';
     syncRefresh();
   });
   syncRefresh();
