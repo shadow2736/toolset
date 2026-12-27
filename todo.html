@@ -1454,7 +1454,7 @@
       const remote=JSON.parse(content);
       if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.lists)){
         skipNextGistPush=true;
-        state=remote;ensureSeeds();save();curList=curList||'inbox';view=view||'list';render();
+        state=remote;ensureSeeds();save();if(!(state.lists||[]).some(l=>l.id===curList))curList=(state.lists[0]&&state.lists[0].id)||'';view=view||'list';render();
         localStorage.setItem(LAST_PUSH_KEY,JSON.stringify(state));
         gistSetStatus('已恢复 '+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
         if(!silent)alert('已从 Gist 恢复 '+state.tasks.length+' 条任务');
@@ -1478,7 +1478,11 @@
       if(!(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.lists)))return;
       const last=localStorage.getItem(LAST_PUSH_KEY);
       const cur=JSON.stringify(state);
-      if(last&&last!==cur){
+      // 远端墓碑命中的旧清单/种子任务 = 本机残留旧缓存，直接以 Gist 为准覆盖清理
+      const rm=remote._rm||{lists:[],seeds:[]};
+      const staleList=(rm.lists||[]).some(id=>(state.lists||[]).some(l=>l.id===id));
+      const staleSeed=(rm.seeds||[]).some(sd=>(state.tasks||[]).some(t=>t.seed===sd));
+      if(!staleList&&!staleSeed&&last&&last!==cur){
         gistSetStatus('本机有未同步改动 · 点 Gist 按钮处理');
         if(silent)return;
         if(!confirm('本机有尚未同步到云端的改动，是否用云端版本覆盖本机？'))return;
@@ -1489,7 +1493,7 @@
         return;
       }
       skipNextGistPush=true;
-      state=remote;ensureSeeds();save();curList=curList||'inbox';view=view||'list';render();
+      state=remote;ensureSeeds();save();if(!(state.lists||[]).some(l=>l.id===curList))curList=(state.lists[0]&&state.lists[0].id)||'';view=view||'list';render();
       localStorage.setItem(LAST_PUSH_KEY,JSON.stringify(state));
       gistSetStatus('已拉取 '+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
     }catch(e){gistSetStatus('Gist 同步失败：'+gistErrMsg(e));}
