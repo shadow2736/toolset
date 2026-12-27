@@ -335,30 +335,31 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     {id:'bank',name:'银行卡',icon:'🏦'},
     {id:'credit',name:'信用卡',icon:'💳'}
   ];
-  // 负债台账默认渠道（只登记总额；金额取自还款计划最新版 2026-10 口径，合计 157,729.41）
-  const DEBT_VERSION=2;
+  // 负债台账默认渠道（只登记总额；金额取自 2026-12-27 核对余额，合计 146,857.48，月供¥5,000 / 30期至2029-06）
+  const DEBT_VERSION=3;
   const DEF_DEBTS=[
     {id:'debt_mortgage',name:'房贷',icon:'🏠',total:10000},
-    {id:'debt_cmb',name:'招行信用卡',icon:'💳',total:45938.77},
-    {id:'debt_zhaolian',name:'招联金融',icon:'🏦',total:58387.64},
-    {id:'debt_panjie',name:'潘杰借款',icon:'🤝',total:13000},
+    {id:'debt_cmb',name:'招行信用卡',icon:'💳',total:43643.77},
+    {id:'debt_zhaolian',name:'招联金融',icon:'🏦',total:59746.23},
+    {id:'debt_panjie',name:'潘杰借款',icon:'🤝',total:4000},
     {id:'debt_zhangyi',name:'张仪借款',icon:'🤝',total:23000},
-    {id:'debt_jiebei',name:'借呗',icon:'💰',total:2200},
-    {id:'debt_property',name:'物业费欠费',icon:'🏢',total:3000},
-    {id:'debt_ccb',name:'建行信用卡',icon:'💳',total:1000},
-    {id:'debt_fenfu',name:'分付',icon:'📱',total:1203}
+    {id:'debt_jiebei',name:'公司账',icon:'💰',total:1000},
+    {id:'debt_property',name:'物业费欠费',icon:'🏢',total:2586.22},
+    {id:'debt_ccb',name:'建行信用卡',icon:'💳',total:1071.93},
+    {id:'debt_fenfu',name:'分付',icon:'📱',total:1809.33}
   ];
-  // v1 旧预设（仅用于自动升级识别）
+  // v1 / v2 旧预设（仅用于自动升级识别）
   const DEF_DEBTS_V1={debt_ccb:1000,debt_mortgage:10000,debt_cmb:50000,debt_zhaolian:50000,debt_jiebei:3000,debt_fenfu:600,debt_property:3000,debt_zhangyi:23000,debt_panjie:10800};
+  const DEF_DEBTS_V2={debt_mortgage:10000,debt_cmb:45938.77,debt_zhaolian:58387.64,debt_panjie:13000,debt_zhangyi:23000,debt_jiebei:2200,debt_property:3000,debt_ccb:1000,debt_fenfu:1203};
   // 仅当本地负债仍为旧预设原样时自动升级，避免覆盖你手动改过的数据
   function upgradeDebts(list){
     if(!Array.isArray(list)||!list.length)return JSON.parse(JSON.stringify(DEF_DEBTS));
     if(list.length!==Object.keys(DEF_DEBTS_V1).length)return list;
-    const allV1=Object.keys(DEF_DEBTS_V1).every(id=>{
+    const match=def=>Object.keys(def).every(id=>{
       const d=list.find(x=>x.id===id);
-      return d&&Math.abs((Number(d.total)||0)-DEF_DEBTS_V1[id])<0.005;
+      return d&&Math.abs((Number(d.total)||0)-def[id])<0.005;
     });
-    return allV1?JSON.parse(JSON.stringify(DEF_DEBTS)):list;
+    return (match(DEF_DEBTS_V1)||match(DEF_DEBTS_V2))?JSON.parse(JSON.stringify(DEF_DEBTS)):list;
   }
 
   // ---------- 工具函数 ----------
@@ -1000,7 +1001,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     return `<div class="sec-t">按欠款渠道登记（只记总额）</div>
       <div class="card" style="margin-top:4px;padding:4px 0">${body}</div>
       <button class="btn primary" id="addDebt" style="margin-top:12px">＋ 添加渠道</button>
-      <div class="about">记「还款」并选择目标，会自动从这里扣减；也可点渠道手动改总额<br>金额口径：2026-10 还款计划最新版（合计 157,729.41）</div>`;
+      <div class="about">记「还款」并选择目标，会自动从这里扣减；也可点渠道手动改总额<br>金额口径：2026-12-27 核对余额（合计 146,857.48）｜月供 ¥5,000 · 30 期至 2029-06-25</div>`;
   }
   function bindDebt(){
     document.querySelectorAll('[data-debt]').forEach(el=>el.onclick=()=>{
