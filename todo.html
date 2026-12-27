@@ -1335,14 +1335,15 @@
   };
   mask.addEventListener('click',e=>{if(e.target===mask)mask.classList.remove('show');});
 
-  // ---------- 云同步（多端共享同一份数据）----------
-  const CLOUD_CFG={endpoint:'https://dida-list.app.workbuddy.host',publishableKey:'wbpk_e5XPYZ8FQif3xsUa85dxut_p1EDEWDZepwfp10O61llfh9hPgO2qh2g'};
+  // ---------- 同步状态按钮（唯一真相源：GitHub Gist，关闭旧云端双同步以免互相覆盖）----------
+  const CLOUD_SYNC_ENABLED=false; // 旧 WorkBuddyCloud(dida_board) 已停用，仅保留 Gist 单源同步
   let cloud=null,cloudOK=false,lastSync=+(localStorage.getItem('lastSync')||0),syncing=false;
   function setCloudStatus(txt,on){const b=document.getElementById('cloudBtn');if(b){b.textContent=txt;if(on)b.classList.add('on');else b.classList.remove('on');}}
   function initCloud(){
+    if(!CLOUD_SYNC_ENABLED){cloudOK=false;setCloudStatus('🐙 Gist',false);return;}
     try{
       if(typeof WorkBuddyCloud==='undefined'){setCloudStatus('☁ 离线',false);return;}
-      cloud=WorkBuddyCloud.createWorkBuddyCloud({endpoint:CLOUD_CFG.endpoint,publishableKey:CLOUD_CFG.publishableKey});
+      cloud=WorkBuddyCloud.createWorkBuddyCloud({endpoint:'https://dida-list.app.workbuddy.host',publishableKey:'wbpk_e5XPYZ8FQif3xsUa85dxut_p1EDEWDZepwfp10O61llfh9hPgO2qh2g'});
       cloudOK=true;setCloudStatus('☁ 已同步',true);
     }catch(e){cloudOK=false;setCloudStatus('☁ 离线',false);}
   }
@@ -1365,7 +1366,6 @@
         const remote=new Date(data.updated_at).getTime();
         if(remote>(lastSync||0)){
           state=data.state;
-          // 云端快照可能不含新清单/新任务，必须补种后再落盘，否则会被旧快照反复覆盖
           ensureSeeds();
           save();lastSync=remote;localStorage.setItem('lastSync',String(lastSync));
           render();setCloudStatus('☁ 已同步',true);
@@ -1376,7 +1376,7 @@
   }
   function bindCloudBtn(){
     const b=document.getElementById('cloudBtn');
-    if(b)b.onclick=()=>{setCloudStatus('☁ 同步中…',false);pullCloud().then(()=>{if(cloudOK)pushCloud();});};
+    if(b)b.onclick=()=>{if(CLOUD_SYNC_ENABLED){setCloudStatus('☁ 同步中…',false);pullCloud().then(()=>{if(cloudOK)pushCloud();});}else{openGistModal();}};
   }
   initCloud();bindCloudBtn();
   if(cloudOK){pullCloud();setInterval(pullCloud,30000);}
@@ -1393,52 +1393,83 @@
 
   render();
 
-  // ---------- GitHub Gist 同步（免费，替代云端） ----------
+  // ---------- GitHub Gist 同步（唯一真相源；带超时、转圈与明确失败提示）----------
   const GIST_TOKEN_KEY='ts_gist_token', GIST_ID_KEY='ts_gist_id';
   const GIST_FILE='todo.json'; // 同一 Gist 内按文件名区分各工具数据
   const LAST_PUSH_KEY='ts_lastpush_todo'; // 记录上次成功上传的快照，用于冲突检测
+  const GIST_TIMEOUT_MS=8000;
   (function migrateGistKeys(){
     if(!localStorage.getItem('ts_gist_token')){const t=localStorage.getItem('td_gist_token')||localStorage.getItem('jz_gist_token');if(t)localStorage.setItem('ts_gist_token',t);}
     if(!localStorage.getItem('ts_gist_id')){const i=localStorage.getItem('td_gist_id')||localStorage.getItem('jz_gist_id');if(i)localStorage.setItem('ts_gist_id',i);}
   })();
-  let gistTimer=null;
+  let gistTimer=null, skipNextGistPush=false, gistBusy=false;
   function gistToken(){return localStorage.getItem(GIST_TOKEN_KEY)||'';}
   function gistId(){return localStorage.getItem(GIST_ID_KEY)||'';}
   function gistEnabled(){return !!gistToken();}
   function gistHeaders(){return {'Authorization':'Bearer '+gistToken(),'Content-Type':'application/json','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};}
-  function gistSetStatus(t){const el=document.getElementById('gistStatus');if(el)el.textContent=t;}
+  function gistSetStatus(t){
+    const el=document.getElementById('gistStatus');if(el)el.textContent=t;
+    if(CLOUD_SYNC_ENABLED===false){
+      const b=document.getElementById('cloudBtn');
+      if(b){
+        const ok=/^(Gist 已同步|已恢复|已拉取|已上传|已创建)/.test(t);
+        b.textContent=ok?'🐙 Gist 已同步':(/正在|中…/.test(t)?'🐙 同步中…':'🐙 Gist');
+        if(ok)b.classList.add('on');else b.classList.remove('on');
+      }
+    }
+  }
+  async function gistFetch(url,opt,ms){
+    const ctl=new AbortController();
+    const timer=setTimeout(()=>ctl.abort(),ms||GIST_TIMEOUT_MS);
+    try{return await fetch(url,Object.assign({},opt,{signal:ctl.signal}));}
+    finally{clearTimeout(timer);}
+  }
+  function gistErrMsg(e){
+    if(e&&e.name==='AbortError')return '连接 GitHub 超时（8 秒），请切换 Wi-Fi/蜂窝网络后重试';
+    return (e&&e.message)||String(e||'未知错误');
+  }
+  function setGistBusy(on,label){
+    gistBusy=on;
+    const b=document.getElementById('gistPullBtn2');
+    if(b){b.disabled=on;b.textContent=on?(label||'恢复中…'):'⬇️ 从 Gist 恢复';}
+  }
   function openGistModal(){
     document.getElementById('gistTokenI').value=gistToken();
     document.getElementById('gistIdI').value=gistId();
-    gistSetStatus(gistEnabled()?'已配置':'未配置');
+    gistSetStatus(gistEnabled()?'已配置'+(gistId()?' · Gist:'+gistId():' · 上传后生成'):'未配置');
     document.getElementById('gistMask').classList.add('show');
   }
   function closeGistModal(){document.getElementById('gistMask').classList.remove('show');}
   async function gistPull(silent){
     if(!gistEnabled()){if(!silent)alert('请先填写 GitHub Token 并保存配置');return;}
     const id=gistId();if(!id){if(!silent)alert('还没有 Gist，请先上传到 Gist');return;}
-    if(!silent&&!confirm('将从 Gist 恢复数据并覆盖本机当前所有清单/任务。\n本机未上传的改动会丢失，确定继续？'))return;
+    if(!silent){setGistBusy(true,'恢复中…');gistSetStatus('正在从 Gist 恢复（最多 8 秒）…');}
     try{
-      const r=await fetch('https://api.github.com/gists/'+id,{headers:gistHeaders()});
+      const r=await gistFetch('https://api.github.com/gists/'+id,{headers:gistHeaders()});
       if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||('HTTP '+r.status));}
       const data=await r.json();
       const f=data.files||{};
       const content=(f[GIST_FILE]&&f[GIST_FILE].content)!=null?f[GIST_FILE].content:((f['state.json']&&f['state.json'].content)||null);
-      if(!content){if(!silent)alert('Gist 里还没有数据，请先在另一端上传');return;}
+      if(!content){if(!silent)alert('Gist 里还没有数据，请先在另一端上传');gistSetStatus('Gist 里暂无数据');return;}
       const remote=JSON.parse(content);
       if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.lists)){
-        state=remote;ensureSeeds();save();curList='inbox';view='list';render();
+        skipNextGistPush=true;
+        state=remote;ensureSeeds();save();curList=curList||'inbox';view=view||'list';render();
+        localStorage.setItem(LAST_PUSH_KEY,JSON.stringify(state));
         gistSetStatus('已恢复 '+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
         if(!silent)alert('已从 Gist 恢复 '+state.tasks.length+' 条任务');
-      }else{if(!silent)alert('Gist 数据格式不正确');}
-    }catch(e){gistSetStatus('Gist 拉取失败：'+(e.message||e));if(!silent)alert('Gist 拉取失败：'+(e.message||''));}
+      }else{if(!silent)alert('Gist 数据格式不正确');gistSetStatus('Gist 数据格式不正确');}
+    }catch(e){
+      gistSetStatus('Gist 恢复失败：'+gistErrMsg(e));
+      if(!silent)alert('Gist 恢复失败：'+gistErrMsg(e));
+    }finally{if(!silent)setGistBusy(false);}
   }
   async function autoPull(silent){
-    if(!gistEnabled())return;
+    if(!gistEnabled()||gistBusy)return;
     const id=gistId();if(!id)return;
     try{
-      const r=await fetch('https://api.github.com/gists/'+id,{headers:gistHeaders()});
-      if(!r.ok)return;
+      const r=await gistFetch('https://api.github.com/gists/'+id,{headers:gistHeaders()});
+      if(!r.ok){gistSetStatus('Gist 自动拉取失败 · HTTP '+r.status);return;}
       const data=await r.json();
       const f=data.files||{};
       const content=(f[GIST_FILE]&&f[GIST_FILE].content)!=null?f[GIST_FILE].content:((f['state.json']&&f['state.json'].content)||null);
@@ -1448,36 +1479,41 @@
       const last=localStorage.getItem(LAST_PUSH_KEY);
       const cur=JSON.stringify(state);
       if(last&&last!==cur){
+        gistSetStatus('本机有未同步改动 · 点 Gist 按钮处理');
         if(silent)return;
         if(!confirm('本机有尚未同步到云端的改动，是否用云端版本覆盖本机？'))return;
       }
+      if(JSON.stringify(remote)===cur){
+        localStorage.setItem(LAST_PUSH_KEY,cur);
+        gistSetStatus('Gist 已同步 · '+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
+        return;
+      }
+      skipNextGistPush=true;
       state=remote;ensureSeeds();save();curList=curList||'inbox';view=view||'list';render();
       localStorage.setItem(LAST_PUSH_KEY,JSON.stringify(state));
-      if(!silent)gistSetStatus('已拉取 '+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
-    }catch(e){ if(!silent)gistSetStatus('自动拉取失败：'+(e.message||e)); }
+      gistSetStatus('已拉取 '+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
+    }catch(e){gistSetStatus('Gist 同步失败：'+gistErrMsg(e));}
   }
   async function gistPush(){
     if(!gistEnabled())return;
     const payload=JSON.stringify(state);
+    const hadId=!!gistId();
+    gistSetStatus('正在上传 Gist…');
     try{
-      if(gistId()){
-        const r=await fetch('https://api.github.com/gists/'+gistId(),{method:'PATCH',headers:gistHeaders(),body:JSON.stringify({files:{[GIST_FILE]:{content:payload}}})});
-        if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||('HTTP '+r.status));}
-        localStorage.setItem(LAST_PUSH_KEY,payload);
-        gistSetStatus('已上传 '+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
-      }else{
-        const r=await fetch('https://api.github.com/gists',{method:'POST',headers:gistHeaders(),body:JSON.stringify({public:false,files:{[GIST_FILE]:{content:payload}},description:'卢比工具集同步（待办）'})});
-        if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||('HTTP '+r.status));}
-        const data=await r.json();
-        localStorage.setItem(GIST_ID_KEY,data.id);
-        localStorage.setItem(LAST_PUSH_KEY,payload);
-        document.getElementById('gistIdI').value=data.id;
-        gistSetStatus('已创建 Gist 并上传 '+state.tasks.length+' 条');
-        alert('已创建 Gist 并上传');
-      }
-    }catch(e){gistSetStatus('Gist 上传失败：'+(e.message||e));alert('Gist 上传失败：'+(e.message||''));}
+      const url=hadId?('https://api.github.com/gists/'+gistId()):'https://api.github.com/gists';
+      const body=hadId?{files:{[GIST_FILE]:{content:payload}}}:{public:false,files:{[GIST_FILE]:{content:payload}},description:'卢比工具集同步（待办）'};
+      const r=await gistFetch(url,{method:hadId?'PATCH':'POST',headers:gistHeaders(),body:JSON.stringify(body)},10000);
+      if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||('HTTP '+r.status));}
+      if(!hadId){const data=await r.json();localStorage.setItem(GIST_ID_KEY,data.id);document.getElementById('gistIdI').value=data.id;}
+      localStorage.setItem(LAST_PUSH_KEY,payload);
+      gistSetStatus((hadId?'已上传 ':'已创建 Gist 并上传 ')+state.tasks.length+' 条 · '+new Date().toLocaleTimeString('zh-CN'));
+      if(!hadId)alert('已创建 Gist 并上传');
+    }catch(e){gistSetStatus('Gist 上传失败：'+gistErrMsg(e));alert('Gist 上传失败：'+gistErrMsg(e));}
   }
-  function scheduleGistPush(){clearTimeout(gistTimer);gistTimer=setTimeout(()=>{gistPush();},1200);}
+  function scheduleGistPush(){
+    if(skipNextGistPush){skipNextGistPush=false;return;}
+    clearTimeout(gistTimer);gistTimer=setTimeout(()=>{gistPush();},1200);
+  }
   function gistSaveCfg(){
     localStorage.setItem(GIST_TOKEN_KEY,document.getElementById('gistTokenI').value.trim());
     localStorage.setItem(GIST_ID_KEY,document.getElementById('gistIdI').value.trim());
@@ -1485,7 +1521,7 @@
     alert('已保存 Gist 配置');
     if(gistEnabled())gistPush();
   }
-  // 自动同步增强：打开页面即拉取一次 + 每30秒后台轮询（有未上传冲突则静默跳过）
+  // 自动同步：打开页面即拉取一次 + 每30秒后台轮询；失败或冲突均在按钮显示状态
   autoPull(true);
   setInterval(function(){ autoPull(true); }, 30000);
   document.getElementById('gistBtn').onclick=openGistModal;
@@ -1500,7 +1536,7 @@
   <div class="mask" id="gistMask">
     <div class="modal" style="max-width:420px">
       <h3>GitHub Gist 同步（免费）</h3>
-      <div class="hint">用私密 Gist 存数据，跨设备免费同步。Token 只存本机，不上传代码。</div>
+      <div class="hint">用私密 Gist 存数据，跨设备免费同步。Token 只存本机，不上传代码。<br>「从 Gist 恢复」会用云端版本覆盖本机改动；国内手机访问 GitHub 若慢，请切换网络后重试，8 秒超时会给出提示。</div>
       <div class="field"><label>GitHub Token（需 gist 权限）</label><input id="gistTokenI" type="password" placeholder="ghp_..." /></div>
       <div class="field"><label>Gist ID（留空=首次上传自动创建）</label><input id="gistIdI" placeholder="如 a1b2c3d4e5" /></div>
       <div class="hint" id="gistStatus">未配置</div>
