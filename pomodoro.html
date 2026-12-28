@@ -11,7 +11,6 @@
 <meta name="apple-mobile-web-app-title" content="番茄钟">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#E8452C">
-<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
 <style>
   :root{
     --brand:#E8452C;--brand-d:#C9331E;
@@ -375,9 +374,9 @@
           </div>
         </div>
         <div class="box">
-          <h2>☁️ 云同步</h2>
+          <h2>☁️ Gist 同步</h2>
           <div class="setrow">
-            <div class="k">开启云同步<small>手机与电脑共享同一份番茄记录</small></div>
+            <div class="k">开启云同步<small>与记账/待办/轻体日记共用同一份 Gist</small></div>
             <div class="sw" id="swCloud"></div>
           </div>
           <div class="setrow">
@@ -435,11 +434,10 @@
 var KEY='fanqiao_state';
 var CLOUD_ON_KEY='fanqiao_cloud_on';
 var CLOUD_TS_KEY='pomo_cloud_ts';
-var CLOUD_TABLE='pomodoro_board';
-var CLOUD_CFG={
-  endpoint:'https://dida-list.app.workbuddy.host',
-  publishableKey:'wbpk_e5XPYZ8FQif3xsUa85dxut_p1EDEWDZepwfp10O61llfh9hPgO2qh2g'
-};
+// 与记账本、待办清单共用同一份 GitHub Gist（单一真相源）
+var GIST_TOKEN_KEY='ts_gist_token', GIST_ID_KEY='ts_gist_id';
+var GIST_FILE='pomodoro.json';
+var GIST_TIMEOUT_MS=9000;
 var MODE_LABEL={focus:'专注中',short:'短休息',long:'长休息'};
 var R=126, CIRC=2*Math.PI*R;
 var HISTORY_PAGE=15;
@@ -548,93 +546,133 @@ function secOf(mode){
   return c.focus*60;
 }
 
-/* ================= 云同步 ================= */
-var cloud=null,cloudTimer=null;
+/* ================= Gist 同步（与记账/待办/轻体日记共用同一份 Gist） ================= */
+var cloudTimer=null,gistBusy=false;
+function gistToken(){try{return localStorage.getItem(GIST_TOKEN_KEY)||'';}catch(e){return '';}}
+function gistId(){try{return localStorage.getItem(GIST_ID_KEY)||'';}catch(e){return '';}}
+function gistEnabled(){return !!gistToken()&&!!gistId();}
 function isCloudOn(){return localStorage.getItem(CLOUD_ON_KEY)==='1';}
-function initCloud(){
-  try{
-    if(typeof WorkBuddyCloud==='undefined')return false;
-    cloud=WorkBuddyCloud.createWorkBuddyCloud(CLOUD_CFG);
-    return true;
-  }catch(e){return false;}
+function initCloud(){return gistEnabled();}
+function gistHeaders(){
+  return {'Authorization':'Bearer '+gistToken(),'Content-Type':'application/json',
+    'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+}
+function gistFetch(url,opt,ms){
+  var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var timer=ctl?setTimeout(function(){ctl.abort();},ms||GIST_TIMEOUT_MS):null;
+  var o=Object.assign({},opt||{});
+  if(ctl)o.signal=ctl.signal;
+  return fetch(url,o).then(function(r){if(timer)clearTimeout(timer);return r;},
+    function(e){if(timer)clearTimeout(timer);throw e;});
+}
+function gistErr(e){
+  if(e&&e.name==='AbortError')return '连接 GitHub 超时（9 秒），请检查网络';
+  return (e&&e.message)||String(e||'未知错误');
+}
+function mergeRemote(remote){
+  if(!remote||typeof remote!=='object'||!Array.isArray(remote.records))return null;
+  var out=normalizeState(remote);
+  // 按 ts+mode+min 去重合并本机记录，避免多端互相覆盖丢数据
+  var seen={},merged=[];
+  (state.records||[]).concat(out.records||[]).forEach(function(r){
+    var k=r.ts+'|'+r.mode+'|'+r.min;
+    if(!seen[k]){seen[k]=1;merged.push(r);}
+  });
+  merged.sort(function(a,b){return a.ts-b.ts;});
+  out.records=merged.slice(-2000);
+  Object.keys(state.days||{}).forEach(function(k){
+    out.days[k]=Math.max(Number(out.days[k])||0,Number(state.days[k])||0);
+  });
+  return out;
 }
 function setCloudUI(){
-  var on=isCloudOn();
-  $('#cloudBtn').classList.toggle('on',on);
-  $('#cloudBtn').textContent=on?'云同步已开启':'开启云同步';
-  $('#swCloud').classList.toggle('on',on);
-  $('#cloudTxt').textContent=on?'云同步已开':'本机存储';
-  var d=new Date();
+  var on=isCloudOn(),ready=gistEnabled();
+  $('#cloudBtn').classList.toggle('on',on&&ready);
+  $('#cloudBtn').textContent=!ready?'需先配置 Gist':(on?'Gist 同步已开启':'开启 Gist 同步');
+  $('#swCloud').classList.toggle('on',on&&ready);
+  $('#cloudTxt').textContent=(on&&ready)?'Gist 已同步':'本机存储';
   var ts=Number(localStorage.getItem(CLOUD_TS_KEY))||0;
-  $('#cloudDetail').textContent=on
-    ? '已开启 · 最近同步 '+(ts?ymd(ts)+' '+hm(ts):'等待首次同步')
-    : '未开启，数据仅存在本机浏览器';
-  $('#nowSync').disabled=!on;
-  var dot=$('#cloudDot');
-  dot.className='dot'+(on?' ok':'');
+  $('#cloudDetail').textContent=!ready
+    ? '请先在「我的工具集」首页填写 GitHub Token 与 Gist ID（与记账/待办共用）'
+    : (on ? ('已连接共享 Gist · '+GIST_FILE+' · 最近同步 '+(ts?ymd(ts)+' '+hm(ts):'等待首次同步'))
+          : '未开启，数据仅存在本机浏览器');
+  $('#nowSync').disabled=!(on&&ready);
+  $('#cloudDot').className='dot'+((on&&ready)?' ok':'');
 }
 function markSynced(){
   localStorage.setItem(CLOUD_TS_KEY,String(Date.now()));
   var ts=Number(localStorage.getItem(CLOUD_TS_KEY));
-  $('#cloudDetail').textContent='已开启 · 最近同步 '+ymd(ts)+' '+hm(ts);
+  $('#cloudDetail').textContent='已连接共享 Gist · 最近同步 '+ymd(ts)+' '+hm(ts);
 }
 function schedulePush(){
+  if(!isCloudOn()||!gistEnabled()||gistBusy)return;
   clearTimeout(cloudTimer);
-  cloudTimer=setTimeout(cloudPush,1000);
+  cloudTimer=setTimeout(cloudPush,1200);
 }
 function cloudPush(){
-  if(!cloud||!isCloudOn())return;
-  try{
-    cloud.database.from(CLOUD_TABLE).upsert({
-      id:'main',
-      state:state,
-      updated_at:new Date().toISOString()
-    }).then(function(){
-      markSynced();
-      var dot=$('#cloudDot');
-      dot.className='dot ok';
-    }).catch(function(){
-      var dot=$('#cloudDot');
-      dot.className='dot busy';
-      $('#cloudDetail').textContent='同步失败，请检查网络后重试';
-    });
-  }catch(e){}
+  if(!isCloudOn()||!gistEnabled()||gistBusy)return;
+  gistBusy=true;
+  var payload={version:1,cfg:state.cfg,records:state.records,days:state.days,
+    updatedAt:new Date().toISOString()};
+  var files={};files[GIST_FILE]={content:JSON.stringify(payload)};
+  gistFetch('https://api.github.com/gists/'+gistId(),{
+    method:'PATCH',headers:gistHeaders(),body:JSON.stringify({files:files})
+  },10000).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    markSynced();
+    $('#cloudDot').className='dot ok';
+  }).catch(function(e){
+    $('#cloudDot').className='dot busy';
+    $('#cloudDetail').textContent='Gist 同步失败：'+gistErr(e);
+  }).then(function(){gistBusy=false;});
 }
 function cloudPull(silent){
-  if(!cloud||!isCloudOn())return;
-  try{
-    cloud.database.from(CLOUD_TABLE).select('*').eq('id','main').maybeSingle()
-      .then(function(res){
-        var dot=$('#cloudDot');
-        dot.className='dot ok';
-        var row=res&&res.data?res.data:res;
-        if(!row||!row.state)return;
-        var local=Number(localStorage.getItem(CLOUD_TS_KEY))||0;
-        var remote=row.updated_at?new Date(row.updated_at).getTime():0;
-        if(local&&remote&&remote<=local)return;   // 本机更新，跳过
-        var wasRunning=state.running;
-        state=normalizeState(row.state);
-        state.running=false;state.endAt=0;
-        state.left=secOf(state.mode);
-        try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
-        markSynced();
-        if(!silent)toast('已从云端拉取最新数据');
+  if(!isCloudOn()||!gistEnabled()||gistBusy)return;
+  gistBusy=true;
+  gistFetch('https://api.github.com/gists/'+gistId(),{headers:gistHeaders()})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(data){
+      var f=data.files||{};
+      var content=(f[GIST_FILE]&&f[GIST_FILE].content)||null;
+      if(!content){if(!silent)toast('Gist 中暂无 '+GIST_FILE+'，将把本机记录上传');return null;}
+      return JSON.parse(content);
+    })
+    .then(function(remote){
+      if(!remote)return;
+      var merged=mergeRemote(remote);
+      if(!merged)return;
+      var before=JSON.stringify(state.records)+JSON.stringify(state.cfg)+JSON.stringify(state.days);
+      var after=JSON.stringify(merged.records)+JSON.stringify(merged.cfg)+JSON.stringify(merged.days);
+      state=merged;
+      state.running=false;state.endAt=0;
+      state.left=secOf(state.mode);
+      try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+      markSynced();
+      if(before!==after){
         renderAll();
-      }).catch(function(){
-        var dot=$('#cloudDot');
-        dot.className='dot busy';
-      });
-  }catch(e){}
+        if(!silent)toast('已从共享 Gist 同步 '+state.records.length+' 条专注记录');
+      }
+    })
+    .catch(function(e){
+      $('#cloudDot').className='dot busy';
+      $('#cloudDetail').textContent='Gist 拉取失败：'+gistErr(e);
+      if(!silent)toast('Gist 拉取失败：'+gistErr(e));
+    })
+    .then(function(){gistBusy=false;});
 }
 function toggleCloud(on){
+  if(on&&!gistEnabled()){
+    toast('请先在工具集首页填写 GitHub Token 与 Gist ID');
+    return;
+  }
   localStorage.setItem(CLOUD_ON_KEY,on?'1':'0');
   setCloudUI();
   if(on){
-    toast('云同步已开启，正在拉取云端数据…');
+    toast('已连接共享 Gist，正在同步…');
     cloudPull(true);
-    setTimeout(cloudPush,600);
+    setTimeout(cloudPush,700);
   }else{
-    toast('已关闭云同步，数据回到本机存储');
+    toast('已关闭 Gist 同步，数据回到本机存储');
   }
 }
 
@@ -1057,8 +1095,9 @@ function bind(){
   $('#cloudBtn').addEventListener('click',function(){ toggleCloud(!isCloudOn()); });
   $('#swCloud').addEventListener('click',function(){ toggleCloud(!isCloudOn()); });
   $('#nowSync').addEventListener('click',function(){
-    if(!isCloudOn()){toast('请先开启云同步');return;}
-    cloudPush();cloudPull(false);
+    if(!isCloudOn()||!gistEnabled()){toast('请先配置并开启 Gist 同步');return;}
+    cloudPull(false);
+    setTimeout(cloudPush,400);
   });
 
   // 数据管理
@@ -1127,16 +1166,11 @@ function boot(){
   renderAll();
   startTicker();
   tick();
-  if(initCloud()){
-    if(isCloudOn()){
-      cloudPull(true);
-      setInterval(function(){ if(isCloudOn())cloudPull(true); },30000);
-    }
-  }else{
-    $('#cloudBtn').textContent='云同步不可用';
-    $('#cloudBtn').disabled=true;
-  }
   setCloudUI();
+  if(initCloud()&&isCloudOn()){
+    cloudPull(true);
+    setInterval(function(){ if(isCloudOn())cloudPull(true); },30000);
+  }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
 else boot();
