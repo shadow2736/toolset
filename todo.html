@@ -502,7 +502,7 @@
     {seed:'xdw-91',listId:'xingdou_week',title:'[#91] 星豆社财务对接群',note:'对接公司财务(结算/对账/回款)',pri:1,tags:['星豆社','财务'],subs:[]},
     {seed:'xdw-92',listId:'xingdou_week',title:'[#92] 星豆社名称统一',note:'各渠道对外名称规范(星豆社/星豆/星豆君混用)',pri:1,tags:['星豆社','品牌'],subs:[]},
     // —— 一周计划（2026-11-02 ~ 11-08，每日行动 + 习惯卡，seed 前缀 wp_，幂等补种，不覆盖已改状态）——
-    {seed:'wp-rule-workday',listId:'weekplan',title:'🗓 工作日日课（固定作息）',note:'06:30起·07:30-08:30晨间提升(读书/听书+写当日3要事)·08:30-10:00通勤听《纳瓦尔宝典》·10:00-19:00工作(上午攻引流/内容,下午企微/复盘)·19:00-20:30通勤听书·20:30-21:30晚餐放松·21:30-23:00晚间块(副业/提升轮替)·23:30-06:30睡眠7h。睡眠不可砍，通勤不硬逼(累就休息)，平时不刷抖音国际新闻',pri:0,tags:['一周计划','习惯'],rep:'weekly',repDays:[1,2,3,4,5,6],remindTime:'06:30',subs:[{text:'06:30 起床·洗漱·拉伸·喝水（不碰手机）',done:false,remindTime:'06:30'},{text:'07:30–08:30 晨间提升：读书/听书 + 写当日3件要事',done:false,remindTime:'07:30'},{text:'10:00–12:00 工作·上午攻引流/内容（保小红书笔记）',done:false,remindTime:'10:00'},{text:'13:00–19:00 工作·下午企微承接/当日复盘',done:false,remindTime:'13:00'},{text:'20:30–21:30 晚餐·陪伴放松（不看工作群）',done:false,remindTime:'20:30'},{text:'21:30–23:00 晚间块：副业/自我提升轮替',done:false,remindTime:'21:30'},{text:'23:30–06:30 睡眠7h（不可砍）',done:false,remindTime:'23:30'}]},
+    {seed:'wp-rule-workday',listId:'weekplan',title:'🗓 工作日日课（固定作息）',note:'06:30起·07:30-08:30晨间提升(读书/听书+写当日3要事)·08:30-10:00通勤听《纳瓦尔宝典》·10:00-19:00工作(上午攻引流/内容,下午企微/复盘)·19:00-20:30通勤听书·20:30-21:30晚餐放松·21:30-23:00晚间块(副业/提升轮替)·23:30-06:30睡眠7h。睡眠不可砍，通勤不硬逼(累就休息)，平时不刷抖音国际新闻',pri:0,tags:['一周计划','习惯'],rep:'weekly',repDays:[1,2,3,4,5,6],remindTime:'06:30',subs:[{text:'起床·洗漱·拉伸·喝水（不碰手机）',done:false,remindTime:'06:30'},{text:'晨间提升：读书/听书 + 写当日3件要事',done:false,remindTime:'07:30'},{text:'工作·上午攻引流/内容（保小红书笔记）',done:false,remindTime:'10:00'},{text:'工作·下午企微承接/当日复盘',done:false,remindTime:'13:00'},{text:'晚餐·陪伴放松（不看工作群）',done:false,remindTime:'20:30'},{text:'晚间块：副业/自我提升轮替',done:false,remindTime:'21:30'},{text:'睡眠7h（不可砍）',done:false,remindTime:'23:30'}]},
     {seed:'wp-rule-weekend',listId:'weekplan',title:'🗓 周天休息日日课（深度块）',note:'周天单休·深度自我提升+副业+复盘。上午深度学，下午副业上架+数据复盘（见今日待办），晚周复盘。睡眠8h。',pri:0,tags:['一周计划','习惯'],rep:'weekly',repDays:[0],remindTime:'09:00',subs:[{text:'周天 深度自我提升（读书/听书/学技能 2-3h）',done:false,remindTime:'09:00'},{text:'周天 副业专注块：上架+素材+数据复盘（具体见今日待办）',done:false,remindTime:'14:00'},{text:'周天晚 元认知周复盘15分钟 + 下周计划',done:false,remindTime:'21:00'},{text:'睡眠8h（不可砍）',done:false,remindTime:''}]},
     {seed:'wp-rule-tongxun',listId:'weekplan',title:'🎧 通勤听书《纳瓦尔宝典》(微信读书·倍速1.4)',note:'单程1.5h×2=3h/天白捡学习（周一到六上班通勤日）。戴耳机闭目听；不刷抖音国际新闻。替代原听抖音习惯，专治国际局势信息焦虑。',pri:1,tags:['一周计划','听书','纳瓦尔'],rep:'weekly',repDays:[1,2,3,4,5,6],remindTime:'08:00',subs:[]},
     {seed:'wp-mon-report',listId:'weekplan',title:'周一：向上管理一页纸 + 11-12月IP汇报',note:'手上已有预估模型HTML，还差一页纸目标+风险预案。计划周一(11-02)做汇报。话术：GMV>注册量(老板在意排序)；中性档年底注册~2400/GMV~25万；瓶颈=不投流引流规模；抖音为第二曲线。',pri:3,tags:['一周计划','工作','汇报'],due:'2026-11-02',subs:['补一页纸目标','补风险预案(单点依赖小红书/不投流天花板)','对齐老板']},
@@ -621,7 +621,7 @@
     if(seedTasks(s))changed=true;
     // 迁移：已入库的旧版「日课」任务升级为带子任务+循环（幂等，仅当缺 rep/subs 时补）
     const RULE_MIGRATE={
-      'wp-rule-workday':{rep:'weekly',repDays:[1,2,3,4,5,6],remindTime:'06:30',subs:[{text:'06:30 起床·洗漱·拉伸·喝水（不碰手机）',done:false,remindTime:'06:30'},{text:'07:30–08:30 晨间提升：读书/听书 + 写当日3件要事',done:false,remindTime:'07:30'},{text:'10:00–12:00 工作·上午攻引流/内容（保小红书笔记）',done:false,remindTime:'10:00'},{text:'13:00–19:00 工作·下午企微承接/当日复盘',done:false,remindTime:'13:00'},{text:'20:30–21:30 晚餐·陪伴放松（不看工作群）',done:false,remindTime:'20:30'},{text:'21:30–23:00 晚间块：副业/自我提升轮替',done:false,remindTime:'21:30'},{text:'23:30–06:30 睡眠7h（不可砍）',done:false,remindTime:'23:30'}]},
+      'wp-rule-workday':{rep:'weekly',repDays:[1,2,3,4,5,6],remindTime:'06:30',subs:[{text:'起床·洗漱·拉伸·喝水（不碰手机）',done:false,remindTime:'06:30'},{text:'晨间提升：读书/听书 + 写当日3件要事',done:false,remindTime:'07:30'},{text:'工作·上午攻引流/内容（保小红书笔记）',done:false,remindTime:'10:00'},{text:'工作·下午企微承接/当日复盘',done:false,remindTime:'13:00'},{text:'晚餐·陪伴放松（不看工作群）',done:false,remindTime:'20:30'},{text:'晚间块：副业/自我提升轮替',done:false,remindTime:'21:30'},{text:'睡眠7h（不可砍）',done:false,remindTime:'23:30'}]},
       'wp-rule-weekend':{rep:'weekly',repDays:[0],remindTime:'09:00',subs:[{text:'周天 深度自我提升（读书/听书/学技能 2-3h）',done:false,remindTime:'09:00'},{text:'周天 副业专注块：上架+素材+数据复盘（具体见今日待办）',done:false,remindTime:'14:00'},{text:'周天晚 元认知周复盘15分钟 + 下周计划',done:false,remindTime:'21:00'},{text:'睡眠8h（不可砍）',done:false,remindTime:''}]},
       'wp-rule-tongxun':{rep:'weekly',repDays:[1,2,3,4,5,6],remindTime:'08:00',subs:[]}
     };
@@ -630,11 +630,22 @@
       if(!t)return;
       const m=RULE_MIGRATE[seed];
       const sameRep=(t.rep===m.rep)&&(!(t.repDays&&m.repDays)||(t.repDays.join()===m.repDays.join()));
-      const sameSubs=((t.subs||[]).map(x=>x.text||x).join('|')===(m.subs||[]).join('|'));
+      // 注意：m.subs 是对象数组，必须取 text 后再比较，否则 join 恒为 [object Object]，
+      // 会导致每次加载都用种子数据覆盖用户已勾选的子步骤状态
+      const mTexts=(m.subs||[]).map(x=>typeof x==='string'?x:x.text);
+      const tTexts=(t.subs||[]).map(x=>typeof x==='string'?x:(x.text||''));
+      const sameSubs=tTexts.join('|')===mTexts.join('|');
       if(!sameRep||!sameSubs){
         t.rep=m.rep;t.repDays=m.repDays;t.remindTime=m.remindTime;
         if(!t.doneDates)t.doneDates=[];
-        if(!sameSubs)t.subs=m.subs.map(x=> typeof x==='string'?{text:x,done:false,remindTime:''}:({...x,done:false}));
+        // 文案变化时迁移：保留同文案的已完成状态，只重置文案已变的子步骤
+        if(!sameSubs){
+          const prevDone={};tTexts.forEach((x,i)=>{prevDone[x]=((t.subs||[])[i]||{}).done;});
+          t.subs=m.subs.map(x=>{
+            const text=typeof x==='string'?x:x.text;
+            return {text:text,done:!!prevDone[text],remindTime:typeof x==='string'?'':(x.remindTime||'')};
+          });
+        }
         changed=true;
       }
     });
