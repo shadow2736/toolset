@@ -106,6 +106,29 @@
   .inbar button.mic{background:#FFF2EA;color:var(--brand2);padding:9px 10px}
   .inbar button.mic.listen{background:var(--brand2);color:#fff}
   .tip{font-size:11px;color:var(--ink2);margin-top:8px;line-height:1.6}
+  /* 账单截图 OCR 预览清单 */
+  .ocr-panel{align-self:stretch;max-width:100%;background:#fff;border:1px solid #FFC9AE;border-radius:14px;
+    padding:12px;box-shadow:0 5px 16px rgba(255,92,56,.10)}
+  .ocr-hd{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--brand2);margin-bottom:9px}
+  .ocr-hd .x{margin-left:auto;border:0;background:transparent;color:var(--ink2);font-size:16px;cursor:pointer;padding:0 3px}
+  .ocr-list{max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  .ocr-row{display:flex;align-items:center;gap:6px;padding:7px 8px;border:1px solid var(--line);
+    border-radius:10px;background:#FFFBF8;font-size:11.5px}
+  .ocr-row.dup{opacity:.68;background:#F8F8FA}
+  .ocr-row input[type=checkbox]{flex:0 0 auto;accent-color:var(--brand);width:15px;height:15px;cursor:pointer}
+  .ocr-row .dt{color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:10.5px}
+  .ocr-row .nt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ocr-row .amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ocr-row select{border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);
+    font-size:11px;padding:3px 4px;flex:0 0 auto}
+  .ocr-row .tag{font-size:10px;color:var(--ink2);background:#fff;border:1px solid var(--line);
+    border-radius:8px;padding:2px 5px;white-space:nowrap;flex:0 0 auto}
+  .ocr-ft{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .ocr-ft .msg{flex:1;font-size:11px;color:var(--ink2)}
+  .ocr-ft button{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:10px;
+    font-size:12px;padding:7px 12px;cursor:pointer}
+  .ocr-ft button.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .ocr-ft button:disabled{opacity:.45;cursor:not-allowed}
   .foot{text-align:center;font-size:11.5px;color:var(--ink2);margin-top:18px;line-height:1.9}
   .foot b{color:var(--brand2)}
   .note{font-size:11.5px;color:var(--ink2);line-height:1.6;background:#FFF8F4;
@@ -217,11 +240,13 @@
       </div>
       <div class="chat" id="chat"></div>
       <div class="inbar">
-        <input id="in" type="text" placeholder="像聊天一样说：昨天打车128 / 明天下午3点开会" autocomplete="off">
+        <input id="in" type="text" placeholder="说话记账，或直接粘贴账单截图" autocomplete="off">
+        <input id="fileIn" type="file" accept="image/*" style="display:none">
+        <button class="mic" id="camBtn" type="button" title="上传账单截图记账">📷</button>
         <button class="mic" id="mic" type="button" title="语音输入">🎙</button>
         <button id="send" type="button">发送</button>
       </div>
-      <div class="tip">同一份 AI 后端（Workers AI 混合路由），支持一句话速记、查账、查待办、错字校对与月历查找；记错回「撤销」24h 内回滚。</div>
+      <div class="tip">支持传/粘贴账单截图自动识别（先核对再入账，自动防重复）；也可直接说话速记、查账、校对、查月历；记错回「撤销」24h 内回滚。</div>
     </div>
   </div>
 
@@ -381,6 +406,7 @@ function addMsg(who,text,src){
     +(who==='bot'?"<button type='button'>朗读</button>":"");
   if(who==='bot')d.querySelector('button').onclick=function(){SPEAK=true;say(text)};
   var box=document.getElementById('chat');box.appendChild(d);box.scrollTop=box.scrollHeight;
+  return d;
 }
 async function api(path,body){
   var h={'Content-Type':'application/json'};if(XB)h['X-Butler-Token']=XB;
@@ -423,6 +449,89 @@ document.getElementById('mic').onclick=function(){
     rec.start();
   }catch(e){recOn=false;btn.classList.remove('listen');btn.textContent='🎙';alert('无法启动麦克风')}
 };
+
+/* ===== 账单截图 OCR：识别 → 预览勾选 → 批量入账 ===== */
+var OCR_CATS={
+  exp:[['trans','交通'],['food','餐饮'],['social','人情'],['repay','还款'],['shop','购物'],['home','居住'],['medical','医疗'],['fun','娱乐'],['comm','通讯'],['study','学习'],['pet','宠物'],['other_e','其他']],
+  inc:[['part','兼职'],['salary','工资'],['transfer','转账'],['getback','收回借款'],['redp','红包'],['other_i','其他收入']]
+};
+function readImageFile(f){
+  if(!f)return;
+  if(!/^image\//.test(f.type)){addMsg('bot','请选择图片文件（PNG/JPG/WEBP）');return}
+  if(f.size>6*1024*1024){addMsg('bot','图片超过 6MB，请压缩后再传');return}
+  var fr=new FileReader();
+  fr.onload=function(){ocrImage(fr.result)};
+  fr.onerror=function(){addMsg('bot','读取图片失败，请重试')};
+  fr.readAsDataURL(f);
+}
+async function ocrImage(dataUrl){
+  if(!XB){openSet();return}
+  var wait=addMsg('bot','正在识别账单截图…（约 15~25 秒）');
+  var d=null;
+  try{d=await api('/api/ocr?token='+encodeURIComponent(XB),{image:dataUrl})}catch(e){}
+  if(wait.parentNode)wait.parentNode.removeChild(wait);
+  if(!d){addMsg('bot','识别超时，请稍后重试或换一张更清晰的截图');return}
+  if(!d.ok){addMsg('bot',d.text||'识别失败');return}
+  renderOcrPanel(d);
+}
+function renderOcrPanel(d){
+  var items=d.items||[];
+  if(!items.length){addMsg('bot','没从图里读出完整账单条目，试试更清晰的截图');return}
+  var box=document.getElementById('chat');
+  var p=document.createElement('div');p.className='ocr-panel';
+  var head='<div class="ocr-hd"><span>账单识别 · '+items.length+' 笔（新增 '+d.newCount+' · 已记 '+d.dupCount+'）</span><button type="button" class="x" title="关闭">×</button></div>';
+  var rows=items.map(function(it,i){
+    var cats=OCR_CATS[it.type]||OCR_CATS.exp;
+    var opts=cats.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===it.cat?' selected':'')+'>'+c[1]+'</option>'}).join('');
+    var st=it.dup?(it.dupReason==='similar'?'同时间金额已记':'已记'):'新增';
+    return '<div class="ocr-row'+(it.dup?' dup':'')+'" data-i="'+i+'">'
+      +'<input type="checkbox"'+(it.dup?'':' checked')+' aria-label="选择">'
+      +'<span class="dt">'+(it.date.slice(5)+' '+it.time)+'</span>'
+      +'<span class="nt" title="'+esc(it.note)+'">'+esc(it.note)+'</span>'
+      +'<span class="amt">'+(it.type==='inc'?'+':'-')+'¥'+Number(it.amount).toFixed(2)+'</span>'
+      +'<select class="cat">'+opts+'</select>'
+      +'<span class="tag">'+st+'</span></div>';
+  }).join('');
+  p.innerHTML=head+'<div class="ocr-list">'+rows+'</div>'
+    +'<div class="ocr-ft"><span class="msg">已记的默认不勾选；分类可改</span>'
+    +'<button type="button" class="cancel">取消</button>'
+    +'<button type="button" class="pri ok">确认记账</button></div>';
+  box.appendChild(p);box.scrollTop=box.scrollHeight;
+  function refresh(){
+    var n=p.querySelectorAll('.ocr-row input:checked').length;
+    p.querySelector('.ok').textContent='确认记账（'+n+' 笔）';
+    p.querySelector('.ok').disabled=!n;
+  }
+  refresh();
+  p.querySelectorAll('input[type=checkbox]').forEach(function(c){c.onchange=refresh});
+  p.querySelector('.x').onclick=function(){p.remove()};
+  p.querySelector('.cancel').onclick=function(){p.remove()};
+  p.querySelector('.ok').onclick=async function(){
+    var chosen=[];
+    p.querySelectorAll('.ocr-row').forEach(function(r){
+      if(!r.querySelector('input').checked)return;
+      var it=items[+r.getAttribute('data-i')];
+      chosen.push({date:it.date,time:it.time,amount:it.amount,type:it.type,
+        cat:r.querySelector('.cat').value,note:it.note,account:it.account});
+    });
+    if(!chosen.length)return;
+    var btn=this;btn.disabled=true;btn.textContent='写入中…';
+    var res=null;
+    try{res=await api('/api/ocr/commit?token='+encodeURIComponent(XB),{items:chosen})}catch(e){}
+    p.remove();
+    if(!res){addMsg('bot','写入超时，请稍后重试');return}
+    addMsg('bot',res.text||'完成');
+    loadGist();
+  };
+}
+document.getElementById('camBtn').onclick=function(){document.getElementById('fileIn').click()};
+document.getElementById('fileIn').onchange=function(){readImageFile(this.files[0]);this.value=''};
+document.getElementById('in').addEventListener('paste',function(e){
+  var its=e.clipboardData&&e.clipboardData.items;if(!its)return;
+  for(var i=0;i<its.length;i++){
+    if(its[i].type.indexOf('image/')===0){readImageFile(its[i].getAsFile());e.preventDefault();return}
+  }
+});
 
 /* ===== 设置弹窗 ===== */
 var mask=document.getElementById('mask');
