@@ -76,6 +76,12 @@
     border-radius:10px;padding:2px 7px;white-space:nowrap}
   .item.over{background:#FFF4F1;border-color:#FFD5C9}
   .item.over .tm{color:#D9534F}
+  .item.step{background:#fff;border-color:var(--line);padding:8px 11px}
+  .item.step .tm{font-weight:600;color:var(--ink2);min-width:40px}
+  .item.step.done{background:#F4FBF7;border-color:#CDEBDC}
+  .item.step.done .tx{color:var(--ink2);text-decoration:line-through}
+  .item.step.done .tm{color:var(--ok)}
+  .item.step .badge{font-size:10px;color:var(--ink2);background:#FFFBF8}
   .empty{font-size:12.5px;color:var(--ink2);padding:12px;text-align:center;background:#FFFBF8;border-radius:12px}
 
   /* 四个原有工具卡片（点击走内嵌视图） */
@@ -344,6 +350,39 @@ function taskDue(t,ds,dow){
   if(t.rep==='daily')return true;
   return t.due===ds&&!t.done;
 }
+// 去掉子步骤文案开头的时间前缀（时间已由提醒时刻单独展示，避免"06:30 06:30 起床"这种重复）
+function stripTimePrefix(txt){
+  return String(txt||'').replace(/^\s*\d{1,2}\s*[:：]\s*\d{2}\s*(?:[–—\-~至]\s*\d{1,2}\s*[:：]\s*\d{2})?\s*/,'');
+}
+// 把「一条任务 + 若干子步骤」拆成逐条独立条目：子步骤各占一行，无子步骤的任务保留原样
+function expandRows(tasks,ds){
+  var rows=[];
+  tasks.forEach(function(t){
+    var subs=t.subs||[];
+    if(!subs.length){
+      rows.push({t:t,tm:t.remindTime||'',text:t.title,done:false,step:false,group:''});
+      return;
+    }
+    // 日课这类「作息卡」拆开后不再重复父标题；其他任务保留来源分组名，避免子步骤脱离上下文
+    var isRoutine=/日课|作息/.test(t.title||'');
+    subs.forEach(function(s){
+      rows.push({
+        t:t,tm:s.remindTime||t.remindTime||'',
+        text:stripTimePrefix(s.text)||s.text,
+        done:!!s.done,step:true,
+        group:isRoutine?'':(t.title||'')
+      });
+    });
+  });
+  // 按开始时间排序；同一时刻保持原顺序（无时间的排在后面）
+  rows.forEach(function(r,i){r._i=i;});
+  rows.sort(function(a,b){
+    var x=a.tm||'99:99',y=b.tm||'99:99';
+    if(x===y)return a._i-b._i;
+    return x.localeCompare(y);
+  });
+  return rows;
+}
 function render(){
   var now=new Date(),ds=dateStr(now),dow=now.getDay();
   var WD=['周日','周一','周二','周三','周四','周五','周六'];
@@ -351,18 +390,18 @@ function render(){
   document.getElementById('dateBig').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日 '+WD[dow];
 
   var tasks=SNAP.tasks||[];
-  var today=tasks.filter(function(t){return taskDue(t,ds,dow)&&t.listId==='weekplan'})
-    .sort(function(a,b){return (a.remindTime||'99:99').localeCompare(b.remindTime||'99:99')});
+  var hit=tasks.filter(function(t){return taskDue(t,ds,dow)&&t.listId==='weekplan'});
+  var rows=expandRows(hit,ds);
   var overdue=tasks.filter(function(t){
     return !t.rep&&!t.done&&t.due&&t.due<ds&&t.listId!=='huankuan'
   }).sort(function(a,b){return (a.due||'').localeCompare(b.due||'')});
-  document.getElementById('wpCnt').textContent='('+today.length+' 条 · '+today.reduce(function(n,t){return n+(t.subs||[]).length},0)+' 个子步骤)';
+  document.getElementById('wpCnt').textContent='('+rows.length+' 条)';
   document.getElementById('odCnt').textContent='('+overdue.length+' 条)';
-  document.getElementById('wpList').innerHTML=today.length?today.map(function(t){
-    var subs=t.subs||[],doneSubs=subs.filter(function(s){return s.done}).length;
-    return '<div class="item"><div class="tm">'+(t.remindTime||'--:--')+'</div><div class="tx">'
-      +esc(t.title)+(subs.length?"<div class='sub'>"+subs.map(function(s){return (s.remindTime?s.remindTime+' ':'')+esc(s.text)}).join(' · ')+"</div>":'')
-      +'</div><span class="badge">'+(subs.length?doneSubs+'/'+subs.length:'日课')+'</span></div>'
+  document.getElementById('wpList').innerHTML=rows.length?rows.map(function(r){
+    return '<div class="item'+(r.step?' step':'')+(r.done?' done':'')+'"><div class="tm">'
+      +(r.tm||'--:--')+'</div><div class="tx">'+esc(r.text)
+      +(r.group?'<div class="sub">'+esc(r.group)+'</div>':'')
+      +'</div>'+(r.step?'<span class="badge">'+(r.done?'已完成':'子步骤')+'</span>':'')+'</div>'
   }).join(''):'<div class="empty">今天没有命中的循环计划</div>';
   document.getElementById('odList').innerHTML=overdue.length?overdue.slice(0,8).map(function(t){
     return '<div class="item over"><div class="tm">'+esc(t.due.slice(5))+'</div><div class="tx">'+esc(t.title)+'</div><span class="badge">逾期</span></div>'
@@ -371,14 +410,16 @@ function render(){
   // 今日支出
   var recs=(SNAP.records||[]).filter(function(r){return r.date===ds&&r.type==='exp'});
   var spent=recs.reduce(function(n,r){return n+Number(r.amount||0)},0);
-  var allSubs=today.reduce(function(n,t){return n+(t.subs||[]).length},0);
-  var doneSubs=today.reduce(function(n,t){return n+(t.subs||[]).filter(function(s){return s.done}).length},0)
-    +today.filter(function(t){return !(t.subs||[]).length&&(t.doneDates||[]).indexOf(ds)>=0}).length;
-  document.getElementById('kTodo').innerHTML=doneSubs+'<small>/'+Math.max(allSubs,today.length)+'</small>';
-  document.getElementById('bTodo').style.width=(allSubs?doneSubs/allSubs:0)*100+'%';
+  var totalRows=rows.length;
+  var doneRows=rows.filter(function(r){
+    if(r.step)return r.done;
+    return (r.t.doneDates||[]).indexOf(ds)>=0;
+  }).length;
+  document.getElementById('kTodo').innerHTML=doneRows+'<small>/'+totalRows+'</small>';
+  document.getElementById('bTodo').style.width=(totalRows?doneRows/totalRows:0)*100+'%';
   document.getElementById('kMoney').innerHTML='¥'+spent.toFixed(0)+'<small>/40</small>';
   document.getElementById('bMoney').style.width=Math.min(100,spent/40*100)+'%';
-  document.getElementById('hTodo').textContent='今日 '+today.length+' 条日课 · '+allSubs+' 个子步骤（按星期命中）';
+  document.getElementById('hTodo').textContent='今日 '+totalRows+' 条 · 已完成 '+doneRows+'（按星期命中）';
 
   // 今日摄入（与轻体日记口径一致：1600 kcal）
   var day=(SNAP.days||{})[ds]||{};
