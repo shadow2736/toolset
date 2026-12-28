@@ -1,0 +1,24 @@
+{
+  "name": "小白工作台 · 我的工具集",
+  "short_name": "小白工作台",
+  "description": "一个入口 · 待办 / 记账 / 轻体 / 专注 / AI 助理",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF3EC",
+  "theme_color": "#FF7A45",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
