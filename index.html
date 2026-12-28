@@ -496,7 +496,8 @@ function renderOcrPanel(d){
     +'<div class="ocr-ft"><span class="msg">已记的默认不勾选；分类可改</span>'
     +'<button type="button" class="cancel">取消</button>'
     +'<button type="button" class="pri ok">确认记账</button></div>';
-  box.appendChild(p);box.scrollTop=box.scrollHeight;
+  box.appendChild(p);
+  box.scrollTop += p.getBoundingClientRect().top - box.getBoundingClientRect().top - 4;
   function refresh(){
     var n=p.querySelectorAll('.ocr-row input:checked').length;
     p.querySelector('.ok').textContent='确认记账（'+n+' 笔）';
