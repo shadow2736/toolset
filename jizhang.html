@@ -437,11 +437,21 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     if(!Array.isArray(o.wishes))o.wishes=[];
     return o;
   }
+  function safeParseJSON(txt,label){
+    try{return JSON.parse(txt)}
+    catch(e){
+      try{localStorage.setItem('ts_corrupt_'+label+'_'+Date.now(),txt)}catch(_){}
+      toast('检测到损坏数据，已备份到本机 ts_corrupt_'+label+'，将尝试从 Gist 恢复');
+      return null;
+    }
+  }
   function load(){
     try{
       const s=localStorage.getItem(KEY);
       if(s){
-        const fixed=normalizeState(JSON.parse(s));
+        const parsed=safeParseJSON(s,'jizhang');
+        if(!parsed)return defaultState();
+        const fixed=normalizeState(parsed);
         localStorage.setItem(KEY, JSON.stringify(fixed));
         return fixed;
       }
@@ -921,7 +931,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
       <div class="mine-sec">
         <div class="t">数据</div>
         <button class="btn primary" id="exportBtn">⬇ 导出备份（JSON）</button>
-        <button class="btn" id="importBtn">⬆ 导入备份（JSON）</button>
+        <button class="btn" id="csvBtn">⬇ 导出明细（Excel/CSV）</button>
+        <button class="btn" id="importBtn">⬆ 导入备份（JSON，可合并）</button>
         <button class="btn danger" id="clearBtn">🗑 清空所有记录</button>
       </div>
       <div class="about">记账本 v1.1 · 数据默认存本机，开启云同步后多端一致<br>模仿「随手记」风格 · 卢比出品</div>`;
@@ -954,6 +965,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     });
     const ex=document.getElementById('exportBtn');
     if(ex)ex.onclick=exportData;
+    const cv=document.getElementById('csvBtn');
+    if(cv)cv.onclick=exportCSV;
     const im=document.getElementById('importBtn');
     if(im)im.onclick=importData;
     const cl=document.getElementById('clearBtn');
@@ -1354,7 +1367,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
       const data=await r.json();
       const content=gistContent(data);
       if(!content){gistSetStatus('Gist 里暂无数据');if(!silent)toast('Gist 里还没有数据，请先在另一端上传');return;}
-      const remote=JSON.parse(content);
+      const remote=safeParseJSON(content,'jizhang_remote');
       if(!remote||!Array.isArray(remote.records)){if(!silent)toast('Gist 数据格式不正确');gistSetStatus('Gist 数据格式不正确');return;}
       skipNextGistPush=true;
       state=normalizeState(remote);
@@ -1377,7 +1390,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
       const data=await r.json();
       const content=gistContent(data);
       if(!content)return;
-      const remote=JSON.parse(content);
+      const remote=safeParseJSON(content,'jizhang_remote');
       if(!remote||!Array.isArray(remote.records))return;
       // 以 Gist 为权威数据源：远端记录数 >= 本机时直接覆盖（支持卢比脚本直接写库）。
       // 仅当本机记录明显更多（存在未上传的新记录）时才跳过，避免误覆盖本机新增。
@@ -1405,6 +1418,27 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     if(!gistEnabled()||gistBusy)return;
     const payload=JSON.stringify(state);
     const hadId=!!gistId();
+    // 空数据防覆盖：远端有记录而本机为空时，拒绝上传并自动恢复远端，杜绝清空事故
+    if(hadId){
+      try{
+        const cr=await gistFetch('https://api.github.com/gists/'+gistId(),{headers:gistHeaders()});
+        if(cr.ok){
+          const cd=await cr.json(), ct=gistContent(cd);
+          if(ct){
+            const remote=safeParseJSON(ct,'jizhang_remote');
+            if(remote&&Array.isArray(remote.records)&&remote.records.length>0&&(state.records||[]).length===0){
+              skipNextGistPush=true;
+              state=normalizeState(remote);
+              localStorage.setItem(KEY,JSON.stringify(state));
+              localStorage.setItem(LAST_PUSH_KEY,JSON.stringify(state));
+              gistSetStatus('已阻止空数据覆盖 · 已从 Gist 恢复 '+state.records.length+' 笔');
+              toast('已阻止空数据覆盖，已从 Gist 恢复 '+state.records.length+' 笔记录');
+              render();return;
+            }
+          }
+        }
+      }catch(e){}
+    }
     gistSetStatus('正在上传 Gist…');
     try{
       const url=hadId?('https://api.github.com/gists/'+gistId()):'https://api.github.com/gists';
@@ -1600,13 +1634,38 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     URL.revokeObjectURL(url);toast('已导出');
   }
+  function exportCSV(){
+    const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const catName=(type,id)=>{const c=catById(type,id);return c?c.name:(id||'');};
+    const accName=id=>{const a=(state.accounts||[]).find(x=>x.id===id);return a?a.name:(id||'');};
+    const rows=[['日期','时间','类型','分类','金额','账户','备注','记录ID']].concat(
+      (state.records||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(r=>
+        [r.date,r.time||'',r.type==='inc'?'收入':'支出',catName(r.type,r.cat),r.amount,accName(r.account),r.note||'',r.id||'']));
+    const blob=new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='记账明细_'+todayStr()+'.csv';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    localStorage.setItem('ts_last_backup',String(Date.now()));
+    toast('已导出 '+rows.length+' 行 CSV（Excel 可直接打开）');
+  }
   function importData(){
+    const mode=confirm('点「确定」= 合并导入（保留现有记录，按 ID 去重）\n点「取消」= 覆盖导入（用备份替换本机数据）')?'merge':'over';
     const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
     inp.onchange=()=>{const f=inp.files[0];if(!f)return;const rd=new FileReader();
-      rd.onload=()=>{try{const o=JSON.parse(rd.result);
+      rd.onload=()=>{const o=safeParseJSON(rd.result,'jizhang_import');
         if(!o||!Array.isArray(o.records)){toast('文件格式不对');return;}
-        state=normalizeState(o);save();render();toast('导入成功');
-      }catch(e){toast('解析失败');}};
+        const inc=normalizeState(o);
+        if(mode==='merge'){
+          const seen={},merged=[];
+          inc.records.concat(state.records||[]).forEach(r=>{const k=r.id||(r.date+'|'+r.time+'|'+r.amount+'|'+r.note);if(!seen[k]){seen[k]=1;merged.push(r)}});
+          inc.records=merged.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+          state=inc;toast('合并导入完成 · 现有 '+state.records.length+' 笔');
+        }else{
+          state=inc;toast('覆盖导入完成 · '+state.records.length+' 笔');
+        }
+        save();render();
+      };
       rd.readAsText(f);};
     inp.click();
   }
