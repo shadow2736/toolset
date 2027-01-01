@@ -529,11 +529,20 @@ function save(){
   try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
   if(isCloudOn())schedulePush();
 }
+function safeParseJSON(txt,label){
+  try{return JSON.parse(txt)}
+  catch(e){
+    try{localStorage.setItem('ts_corrupt_'+label+'_'+Date.now(),txt)}catch(_){}
+    toast('检测到损坏数据，已备份到本机，将从 Gist 恢复');return null;
+  }
+}
 function load(){
   var raw=null;
   try{raw=localStorage.getItem(KEY);}catch(e){}
   if(raw){
-    try{state=normalizeState(JSON.parse(raw));}catch(e){state=defaultState();}
+    var p=safeParseJSON(raw,'pomodoro');
+    if(p){try{state=normalizeState(p);}catch(e){state=defaultState();}}
+    else state=defaultState();
   }
   // 未开启过云同步时，按当前模式补默认剩余时间
   if(state.left==null||isNaN(state.left))state.left=secOf(state.mode);
@@ -611,6 +620,8 @@ function schedulePush(){
 }
 function cloudPush(){
   if(!isCloudOn()||!gistEnabled()||gistBusy)return;
+  // 新设备首次同步：先拉取云端，禁止本机空数据覆盖已有专注记录
+  if(!localStorage.getItem(CLOUD_TS_KEY)){cloudPull(true);return;}
   gistBusy=true;
   var payload={version:1,cfg:state.cfg,records:state.records,days:state.days,
     updatedAt:new Date().toISOString()};
@@ -635,7 +646,7 @@ function cloudPull(silent){
       var f=data.files||{};
       var content=(f[GIST_FILE]&&f[GIST_FILE].content)||null;
       if(!content){if(!silent)toast('Gist 中暂无 '+GIST_FILE+'，将把本机记录上传');return null;}
-      return JSON.parse(content);
+      return safeParseJSON(content,'pomodoro_remote');
     })
     .then(function(remote){
       if(!remote)return;
