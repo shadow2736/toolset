@@ -344,6 +344,7 @@
       </div>
       <div class="tools">
         <button class="tbtn" id="exportBtn">导出</button>
+        <button class="tbtn" id="csvBtn" title="导出任务明细 CSV">CSV</button>
         <button class="tbtn" id="importBtn">导入</button>
         <input type="file" id="importFile" accept="application/json" hidden />
         <button class="tbtn" id="notifyBtn">🔔 提醒</button>
@@ -690,9 +691,16 @@
 
   state=load();
 
+  function safeParseJSON(txt,label){
+    try{return JSON.parse(txt)}
+    catch(e){
+      try{localStorage.setItem('ts_corrupt_'+label+'_'+Date.now(),txt)}catch(_){}
+      alert('检测到损坏数据，已本地备份到 ts_corrupt_'+label+'，将从 Gist 恢复');return null;
+    }
+  }
   function load(){
     let s=null;
-    try{const raw=JSON.parse(localStorage.getItem(KEY));if(raw&&raw.tasks)s=raw;}catch(e){}
+    try{const rawTxt=localStorage.getItem(KEY);if(rawTxt){const raw=safeParseJSON(rawTxt,'todo');if(raw&&raw.tasks)s=raw;}}catch(e){}
     if(!s){s={lists:DEFAULT_LISTS.map(x=>Object.assign({},x)),tasks:fullData()};}
     ensureSeeds(s);
     return s;
@@ -1178,19 +1186,37 @@
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   };
+  document.getElementById('csvBtn').onclick=()=>{
+    const cc=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const listName=id=>(state.lists||[]).find(l=>l.id===id)?.name||id||'';
+    const rows=[['标题','清单','状态','截止日','重复','提醒','优先级','备注','标签']].concat(
+      (state.tasks||[]).map(t=>[t.title,listName(t.listId),t.done?'已完成':'未完成',t.due||'',t.rep||'',
+        t.remindTime||'',t.pri||'',t.note||'',(t.tags||[]).join(' ')]));
+    const blob=new Blob(['\ufeff'+rows.map(r=>r.map(cc).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='待办清单_'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(a.href);
+    localStorage.setItem('ts_last_backup',String(Date.now()));
+    alert('已导出 '+rows.length+' 行任务 CSV');
+  };
   document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
   document.getElementById('importFile').addEventListener('change',e=>{
     const f=e.target.files[0];if(!f)return;
     const r=new FileReader();
     r.onload=()=>{
-      try{
-        const d=JSON.parse(r.result);
-        if(d&&Array.isArray(d.tasks)&&Array.isArray(d.lists)){
-          if(!confirm('导入将覆盖当前所有数据，确定？'))return;
-          state={lists:d.lists,tasks:d.tasks};ensureSeeds();save();curList='inbox';view='list';render();
-          alert('导入成功，共 '+d.tasks.length+' 条任务');
-        }else{alert('文件格式不正确（缺少 tasks/lists）');}
-      }catch(err){alert('解析失败：'+err.message);}
+      const d=safeParseJSON(r.result,'todo_import');
+      if(d&&Array.isArray(d.tasks)&&Array.isArray(d.lists)){
+        const merge=confirm('点「确定」= 合并导入（按 ID 去重，保留现有任务）\n点「取消」= 覆盖导入（用备份替换本机）');
+        if(merge){
+          const seen={},ts=[];
+          d.tasks.concat(state.tasks||[]).forEach(t=>{const k=t.id||(t.title+'|'+(t.due||''));if(!seen[k]){seen[k]=1;ts.push(t)}});
+          const ls={},lists=[];
+          d.lists.concat(state.lists||[]).forEach(l=>{if(!ls[l.id]){ls[l.id]=1;lists.push(l)}});
+          state={lists:lists,tasks:ts};
+        }else{state={lists:d.lists,tasks:d.tasks};}
+        ensureSeeds();save();curList='inbox';view='list';render();
+        alert('导入成功，共 '+state.tasks.length+' 条任务');
+      }else{alert('文件格式不正确（缺少 tasks/lists）');}
     };
     r.readAsText(f);
     e.target.value='';
@@ -1462,7 +1488,7 @@
       const f=data.files||{};
       const content=(f[GIST_FILE]&&f[GIST_FILE].content)!=null?f[GIST_FILE].content:((f['state.json']&&f['state.json'].content)||null);
       if(!content){if(!silent)alert('Gist 里还没有数据，请先在另一端上传');gistSetStatus('Gist 里暂无数据');return;}
-      const remote=JSON.parse(content);
+      const remote=safeParseJSON(content,'todo_remote');
       if(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.lists)){
         skipNextGistPush=true;
         state=remote;ensureSeeds();save();if(!(state.lists||[]).some(l=>l.id===curList))curList=(state.lists[0]&&state.lists[0].id)||'';view=view||'list';render();
@@ -1485,7 +1511,7 @@
       const f=data.files||{};
       const content=(f[GIST_FILE]&&f[GIST_FILE].content)!=null?f[GIST_FILE].content:((f['state.json']&&f['state.json'].content)||null);
       if(!content)return;
-      const remote=JSON.parse(content);
+      const remote=safeParseJSON(content,'todo_remote');
       if(!(remote&&Array.isArray(remote.tasks)&&Array.isArray(remote.lists)))return;
       const last=localStorage.getItem(LAST_PUSH_KEY);
       const cur=JSON.stringify(state);
@@ -1513,6 +1539,12 @@
     if(!gistEnabled())return;
     const payload=JSON.stringify(state);
     const hadId=!!gistId();
+    // 新浏览器首次配置：先拉云端，禁止用本地种子数据覆盖已有任务
+    if(hadId&&!localStorage.getItem(LAST_PUSH_KEY)){
+      await gistPull(true);
+      gistSetStatus('新设备已自动从 Gist 恢复 · 已阻止本地覆盖');
+      return;
+    }
     gistSetStatus('正在上传 Gist…');
     try{
       const url=hadId?('https://api.github.com/gists/'+gistId()):'https://api.github.com/gists';
