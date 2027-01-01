@@ -1,12 +1,16 @@
 {
   "name": "小白工作台 · 我的工具集",
   "short_name": "小白工作台",
-  "description": "一个入口 · 待办 / 记账 / 轻体 / 专注 / AI 助理",
+  "description": "一个入口 · 待办 / 记账 / 轻体 / 专注 / 习惯 / 成长 / AI 助理",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#FFF3EC",
   "theme_color": "#FF7A45",
+  "shortcuts": [
+    {"name": "习惯打卡", "url": "./habits.html"},
+    {"name": "成长空间", "url": "./growth.html"}
+  ],
   "icons": [
     {
       "src": "xiaobai-192.png",
