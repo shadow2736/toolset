@@ -269,10 +269,31 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   opacity:0;pointer-events:none;transition:.2s;z-index:100;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .foot{text-align:center;font-size:11px;color:var(--ink3);line-height:1.7;padding:8px 4px 0}
+/* 七天食谱执行视图 */
+.plan-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.plan-tabs button{border:1px solid var(--line,#FFE3D5);background:#fff;border-radius:9px;
+  padding:6px 10px;font-size:11.5px;cursor:pointer;color:var(--ink2,#8A8290)}
+.plan-tabs button.on{background:var(--brand,#FF7A45);border-color:var(--brand,#FF7A45);color:#fff;font-weight:700}
+.plan-meal{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid #FFECE0;
+  border-radius:11px;background:#FFFBF8;margin-bottom:7px}
+.plan-meal .slot{font-size:11px;font-weight:700;color:var(--brand2,#FF5C38);min-width:34px;padding-top:2px}
+.plan-meal .tx{flex:1;min-width:0;font-size:12.5px;line-height:1.5}
+.plan-meal .tx small{display:block;color:var(--ink3,#8A8290);font-size:10.5px;margin-top:2px}
+.plan-meal .kc{font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.plan-meal .pr{font-size:10.5px;color:var(--ink3,#8A8290);white-space:nowrap}
+.plan-sum{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:#FFF6F0;
+  border:1px dashed #FFD9C5;border-radius:11px;padding:9px 11px;font-size:12px;margin-top:6px}
+.plan-sum b{color:var(--brand2,#FF5C38)}
+.plan-sum button{margin-left:auto;border:0;border-radius:9px;background:var(--brand,#FF7A45);
+  color:#fff;font-size:11.5px;font-weight:700;padding:7px 12px;cursor:pointer}
+.plan-sum button:disabled{opacity:.55;cursor:default;background:#C9BEB6}
+.qbtn{border:1px solid var(--line,#FFE3D5);background:#fff;border-radius:9px;padding:5px 10px;
+  font-size:11px;cursor:pointer;color:var(--ink2,#8A8290)}
+.qbtn:hover{border-color:var(--brand);color:var(--brand2)}
 </style>
 </head>
 <body>
-<div class="sync-bar-top"><span class="dot" id="syncDot"></span><span id="syncTxt">云端同步未配置</span><button id="btnSyncNow">立即同步</button></div>
+<div class="sync-bar-top"><span class="dot" id="syncDot"></span><span id="syncTxt">云端同步未配置</span><button id="btnSyncNow">立即同步</button><button class="qbtn" id="btnCsv" title="导出轻体日记 CSV">⬇ CSV</button></div>
 <div class="wrap">
 
   <div class="head">
@@ -422,6 +443,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
     </div>
   </div>
 
+  <!-- 七天食谱执行视图 -->
+  <div class="card">
+    <div class="card-h">
+      <div class="ic">🍱</div>
+      <h2>七天食谱执行</h2>
+      <span class="right">1600 kcal/天 · 蛋白 ≥90g · 美团外卖估算价</span>
+    </div>
+    <div class="plan-tabs" id="planTabs"></div>
+    <div id="planBody"></div>
+    <div class="blank-note" style="display:block;margin-top:8px">按「早餐/晚餐 → 福机新苑二期、午餐 → 云创智慧园」定位估算；一键记入会写入对应日期的饮食登记（已记自动跳过，不会重复）。价格仅供核价参考，以下单实际到手价为准。</div>
+  </div>
+
   <!-- 趋势 -->
   <div class="card">
     <div class="card-h">
@@ -556,7 +589,15 @@ function mergeDays(a,b){
   Object.keys(b||{}).forEach(function(d){out[d]=out[d]?mergeDay(out[d],b[d]):b[d];});
   return out;
 }
-function load(){try{var s=localStorage.getItem(KEY);if(s)return normalizeState(JSON.parse(s));}catch(e){}var d=initialState();localStorage.setItem(KEY,JSON.stringify(d));return d;}
+function safeParseJSON(txt,label){
+  try{return JSON.parse(txt)}
+  catch(e){
+    try{localStorage.setItem("ts_corrupt_"+label+"_"+Date.now(),txt)}catch(_){}
+    toast("检测到损坏数据，已备份到本机，将从云端恢复");return null;
+  }
+}
+function load(){try{var s=localStorage.getItem(KEY);if(s){var p=safeParseJSON(s,"qingti");if(p)return normalizeState(p);}}catch(e){}
+  var d=initialState();localStorage.setItem(KEY,JSON.stringify(d));return d;}
 function save(){
   if(S.days[S.selected])S.days[S.selected].updated=Date.now();
   localStorage.setItem(KEY,JSON.stringify(S));
@@ -578,7 +619,8 @@ async function gistPull(silent){
     if(!r.ok)throw new Error('HTTP '+r.status);
     var data=await r.json(),f=data.files||{},content=f[GIST_FILE]&&f[GIST_FILE].content;
     if(!content){setSyncUI("云端暂无轻体日记 · 首次上传后启用",false);if(!silent)toast("云端暂无数据");return;}
-    var remote=normalizeState(JSON.parse(content));
+    var pr=safeParseJSON(content,"qingti_remote");if(!pr)return;
+    var remote=normalizeState(pr);
     S=normalizeState(Object.assign({},S,{days:mergeDays(S.days,remote.days)}));
     localStorage.setItem(KEY,JSON.stringify(S));
     setSyncUI("云端已同步 · "+new Date().toLocaleTimeString('zh-CN'),true);
@@ -586,8 +628,34 @@ async function gistPull(silent){
     if(!silent)toast("已与云端合并同步");
   }catch(e){setSyncUI("云端拉取失败："+(e.message||e),false);if(!silent)toast("云端拉取失败");}
 }
+function realDayCount(st){
+  var n=0;
+  Object.keys(st.days||{}).forEach(function(d){
+    var x=st.days[d]||{};
+    if((x.meals||[]).length>0||(x.extra||[]).length>0||x.weight!=null||x.steps!==INITIAL_STEPS[d])n++;
+  });
+  return n;
+}
 async function gistPush(){
   if(!gistEnabled()||pushing)return;
+  var id=gistId();
+  // 空数据防覆盖：远端有实测/饮食数据而本机只有初始种子时，拒绝上传并合并云端
+  if(id){
+    try{
+      var rr=await fetch('https://api.github.com/gists/'+id,{headers:gistHeaders()});
+      if(rr.ok){
+        var rd=await rr.json(),ft=rd.files||{},rt=ft[GIST_FILE]&&ft[GIST_FILE].content;
+        if(rt){
+          var rpr=safeParseJSON(rt,"qingti_remote");
+          if(rpr&&realDayCount(normalizeState(rpr))>0&&realDayCount(S)===0){
+            await gistPull(true);
+            setSyncUI("已阻止空数据覆盖 · 已从云端恢复",true);
+            toast("已阻止空数据覆盖，已从云端恢复轻体数据");return;
+          }
+        }
+      }
+    }catch(e){}
+  }
   pushing=true;
   var payload=JSON.stringify(S);
   try{
@@ -783,6 +851,7 @@ function render(){
   buildAdvice(day,d,m);
   renderChart();
   renderWeightList();
+  renderPlan();
 }
 function recentDays(n){var a=[];for(var i=n-1;i>=0;i--)a.push(dateOffset(S.selected,-i));return a;}
 
@@ -958,6 +1027,75 @@ $("sSave").onclick=function(){$("sMask").classList.remove("show");};
 $("btnReset").onclick=function(){$("sMask").classList.remove("show");gistPull(false);};
 $("btnSyncNow").onclick=function(){gistPull(false).then(function(){gistPush();});};
 [$("wMask"),$("sMask")].forEach(function(m){m.onclick=function(e){if(e.target===m)m.classList.remove("show");};});
+
+/* ===== 七天食谱执行视图（1600 kcal 口径，美团外卖定位） ===== */
+var PLAN=[
+ [{slot:"breakfast",desc:"无糖豆浆 + 茶叶蛋×2 + 全麦面包",kcal:380,protein:24,price:11,place:"福机新苑二期"},
+  {slot:"lunch",desc:"轻食鸡胸糙米饭 + 时蔬",kcal:540,protein:45,price:28,place:"云创智慧园"},
+  {slot:"dinner",desc:"沙县鸡腿饭（去皮）+ 青菜 + 卤蛋",kcal:620,protein:38,price:18,place:"福机新苑二期"}],
+ [{slot:"breakfast",desc:"纯牛奶 + 水煮蛋×2 + 玉米",kcal:430,protein:25,price:12,place:"福机新苑二期"},
+  {slot:"lunch",desc:"隆江猪脚饭（瘦肉）+ 青菜 + 半份米饭",kcal:620,protein:40,price:22,place:"云创智慧园"},
+  {slot:"dinner",desc:"清汤麻辣烫（鸡胸+豆腐+青菜+粉丝）",kcal:500,protein:38,price:24,place:"福机新苑二期"}],
+ [{slot:"breakfast",desc:"无糖酸奶 + 燕麦 + 水煮蛋",kcal:400,protein:22,price:13,place:"福机新苑二期"},
+  {slot:"lunch",desc:"黄焖鸡米饭（去皮少油）+ 加青菜",kcal:620,protein:42,price:24,place:"云创智慧园"},
+  {slot:"dinner",desc:"牛肉粉 + 卤蛋 + 青菜",kcal:520,protein:36,price:20,place:"福机新苑二期"}],
+ [{slot:"breakfast",desc:"菜包 + 肉包 + 无糖豆浆",kcal:460,protein:20,price:10,place:"福机新苑二期"},
+  {slot:"lunch",desc:"牛约堡梅花厚牛肉堡×2（1/1 实测 820 kcal）",kcal:820,protein:40,price:23.63,place:"云创智慧园"},
+  {slot:"dinner",desc:"番茄蛋汤 + 清蒸鱼 + 半碗米饭",kcal:320,protein:36,price:22,place:"福机新苑二期"}],
+ [{slot:"breakfast",desc:"全麦三明治 + 无糖豆浆",kcal:390,protein:22,price:13,place:"福机新苑二期"},
+  {slot:"lunch",desc:"青椒肉丝盖浇饭（半份饭）+ 青菜",kcal:580,protein:36,price:22,place:"云创智慧园"},
+  {slot:"dinner",desc:"沙县扁肉 + 半份拌面 + 卤蛋",kcal:590,protein:34,price:16,place:"福机新苑二期"}],
+ [{slot:"breakfast",desc:"水煮蛋×2 + 纯牛奶 + 苹果",kcal:420,protein:24,price:13,place:"福机新苑二期"},
+  {slot:"lunch",desc:"轻食牛肉藜麦碗 + 时蔬",kcal:560,protein:46,price:30,place:"云创智慧园"},
+  {slot:"dinner",desc:"螺蛳粉（少辣少油）+ 卤蛋 + 青菜",kcal:600,protein:32,price:20,place:"福机新苑二期"}],
+ [{slot:"breakfast",desc:"无糖豆浆 + 水煮蛋 + 蒸红薯",kcal:380,protein:20,price:10,place:"福机新苑二期"},
+  {slot:"lunch",desc:"酸菜鱼米饭（少油）+ 青菜",kcal:620,protein:44,price:26,place:"云创智慧园"},
+  {slot:"dinner",desc:"牛肉丸汤粉 + 卤蛋",kcal:520,protein:34,price:18,place:"福机新苑二期"}]
+];
+var planIdx=0;
+var SLOT_NAME={breakfast:"早餐",lunch:"午餐",dinner:"晚餐"};
+function planDate(i){return dateOffset(TODAY,i)}
+function renderPlan(){
+  var tabs=$("planTabs"),body=$("planBody");
+  if(!tabs||!body)return;
+  tabs.innerHTML=PLAN.map(function(_,i){var d=planDate(i);
+    return "<button class='"+(planIdx===i?"on":"")+"' data-pi='"+i+"'>第"+(i+1)+"天 "+d.slice(5)+"</button>"}).join("");
+  tabs.querySelectorAll("[data-pi]").forEach(function(b){b.onclick=function(){planIdx=+b.getAttribute("data-pi");renderPlan()}});
+  var ds=planDate(planIdx),ms=PLAN[planIdx];
+  var k=ms.reduce(function(a,b){return a+b.kcal},0),p=ms.reduce(function(a,b){return a+b.protein},0),
+      pr=ms.reduce(function(a,b){return a+b.price},0);
+  var day=getDay(ds),existing=(day.meals||[]).map(function(x){return x.desc});
+  var allLogged=ms.every(function(m){return existing.indexOf(m.desc)>=0});
+  body.innerHTML=ms.map(function(m){
+    var yes=existing.indexOf(m.desc)>=0;
+    return "<div class='plan-meal'><span class='slot'>"+(SLOT_NAME[m.slot]||"")+"</span>"
+      +"<span class='tx'>"+esc(m.desc)+"<small>"+esc(m.place)+" · 蛋白 "+m.protein+"g · 约 ¥"+m.price+(yes?" · <b style='color:#2EAD6B'>已记入</b>":"")+"</small></span>"
+      +"<span class='kc num'>"+m.kcal+"</span></div>";
+  }).join("")+"<div class='plan-sum'>合计 <b>"+k+" kcal</b> · 蛋白 <b>"+p+" g</b> · 预计 <b>¥"+pr.toFixed(2)+"</b>"
+    +"<button id='btnPlanLog' "+(allLogged?"disabled":"")+">"+(allLogged?"✓ 已全部记入":"一键记入 "+ds)+"</button></div>";
+  var logBtn=$("btnPlanLog");
+  if(logBtn)logBtn.onclick=function(){
+    var d=getDay(ds),added=0;
+    ms.forEach(function(m){
+      if((d.meals||[]).some(function(x){return x.desc===m.desc}))return;
+      d.meals.push({slot:m.slot,desc:m.desc,kcal:m.kcal,protein:m.protein,price:m.price,note:m.place+" · 七天食谱"});
+      added++;
+    });
+    save();render();toast(added?("已记入 "+added+" 餐到 "+ds):"当日已全部记入，未重复添加");
+  };
+}
+$("btnCsv").onclick=function(){
+  var cc=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'};
+  var rows=[["日期","餐次","食物","热量kcal","蛋白g","估算价格¥","地点"]];
+  Object.keys(S.days).sort().forEach(function(d){
+    (S.days[d].meals||[]).forEach(function(m){rows.push([d,SLOT_NAME[m.slot]||m.slot,m.desc,m.kcal,m.protein||"",m.price||"",m.note||""])});
+  });
+  var blob=new Blob(["\ufeff"+rows.map(function(r){return r.map(cc).join(",")}).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="轻体饮食_"+TODAY+".csv";
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(a.href);
+  localStorage.setItem("ts_last_backup",String(Date.now()));
+  toast("已导出 "+rows.length+" 行饮食 CSV");
+};
 
 render();
 })();
