@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>习惯打卡 · 小白工作台</title>
+<link rel="icon" type="image/png" href="xiaobai-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="xiaobai-180.png">
+<meta name="theme-color" content="#FF7A45">
+<style>
+  :root{--brand:#FF7A45;--brand2:#FF5C38;--bg1:#FFF3EC;--bg2:#FFE6D8;--ink:#2D2A33;
+    --ink2:#8A8290;--card:#fff;--line:#FFE3D5;--ok:#2EAD6B;--warn:#E08A00;
+    --shadow:0 8px 26px rgba(255,92,56,.09)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));color:var(--ink);min-height:100vh;
+    -webkit-font-smoothing:antialiased;padding-bottom:40px}
+  .wrap{max-width:980px;margin:0 auto;padding:16px 14px}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .panda{width:40px;height:40px;border-radius:12px;background:#fff;object-fit:contain;
+    box-shadow:0 3px 12px rgba(255,92,56,.12)}
+  .top h1{font-size:19px}
+  .top .sub{font-size:11.5px;color:var(--ink2);margin-top:2px}
+  .top-right{margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .pill,.btn{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;
+    font-size:12px;color:var(--ink2);cursor:pointer;box-shadow:0 2px 8px rgba(255,92,56,.06)}
+  .pill .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d0d0d8;margin-right:5px}
+  .pill .dot.on{background:var(--ok)}
+  .btn:hover,.pill:hover{border-color:#FFC9AE;color:var(--brand2)}
+  .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .btn.pri:hover{color:#fff;background:var(--brand2)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;
+    box-shadow:var(--shadow);margin-bottom:14px}
+  .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .hd h2{font-size:15.5px}
+  .hd .tag{margin-left:auto;font-size:11px;color:var(--ink2);background:#FFF5EF;
+    border:1px solid var(--line);padding:4px 9px;border-radius:14px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  @media(max-width:620px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:#FFF8F4;border:1px solid #FFE8DB;border-radius:14px;padding:12px}
+  .kpi .lb{font-size:11px;color:var(--ink2)}
+  .kpi .v{font-size:22px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .v small{font-size:11.5px;font-weight:500;color:var(--ink2)}
+  .bar{height:5px;background:#F3E3DA;border-radius:4px;margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand);border-radius:4px}
+  .h-list{display:flex;flex-direction:column;gap:8px}
+  .h-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;
+    background:#FFFBF8;border:1px solid #FFECE0}
+  .h-row.done{background:#F4FBF7;border-color:#CDEBDC}
+  .chk{width:24px;height:24px;flex:0 0 auto;border-radius:8px;border:2px solid #FFC9AE;
+    background:#fff;cursor:pointer;font-size:14px;line-height:20px;text-align:center;color:#fff}
+  .h-row.done .chk{background:var(--ok);border-color:var(--ok)}
+  .h-name{font-size:13.5px;font-weight:600;flex:1;min-width:0}
+  .h-name .desc{font-size:11px;color:var(--ink2);font-weight:400;margin-top:2px}
+  .streak{font-size:11px;color:var(--brand2);background:#FFF2EA;border:1px solid #FFE0CE;
+    border-radius:10px;padding:3px 8px;white-space:nowrap}
+  .week-dots{display:flex;gap:4px}
+  .wd{width:16px;height:16px;border-radius:5px;background:#F1E7E0;border:1px solid #EAD7CA;
+    cursor:pointer;font-size:9px;line-height:14px;text-align:center;color:var(--ink2)}
+  .wd.on{background:var(--ok);border-color:var(--ok);color:#fff}
+  .wd.today{box-shadow:0 0 0 2px #FFD0B8}
+  .del{border:0;background:transparent;color:#BDB4BC;cursor:pointer;font-size:15px;padding:2px 4px}
+  .del:hover{color:#D9534F}
+  .add{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+  .add input,.add select{border:1px solid var(--line);border-radius:11px;padding:9px 11px;
+    font-size:13px;background:#fff;outline:0;color:var(--ink)}
+  .add input{flex:1;min-width:150px}
+  .add input:focus{border-color:var(--brand)}
+  .heat{width:100%;border-collapse:collapse;font-size:11.5px}
+  .heat th,.heat td{padding:7px 4px;text-align:center;border-bottom:1px solid #FFF0E6}
+  .heat th{color:var(--ink2);font-weight:600;font-size:10.5px}
+  .heat td:first-child,.heat th:first-child{text-align:left;padding-left:4px;max-width:130px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cell{display:inline-block;width:22px;height:22px;line-height:20px;border-radius:6px;
+    background:#F5EAE2;cursor:pointer;color:var(--ink2)}
+  .cell.on{background:var(--ok);color:#fff;font-weight:700}
+  .cell.today{outline:2px solid #FFC9AE}
+  .empty{text-align:center;color:var(--ink2);font-size:12.5px;padding:18px;background:#FFFBF8;border-radius:12px}
+  .note{font-size:11.5px;color:var(--ink2);line-height:1.6;background:#FFF8F4;
+    border:1px dashed #FFD9C5;border-radius:12px;padding:10px 12px;margin-top:10px}
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.38);display:none;align-items:center;
+    justify-content:center;z-index:50;padding:18px}
+  .mask.show{display:flex}
+  .modal{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:400px}
+  .modal h3{font-size:16px;margin-bottom:8px}
+  .modal p{font-size:12px;color:var(--ink2);line-height:1.6;margin-bottom:12px}
+  .modal .field{margin-bottom:10px}
+  .modal label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+  .modal input{width:100%;padding:9px 11px;border:1px solid #e2e2e8;border-radius:10px;font-size:13.5px}
+  .modal .row{display:flex;gap:8px;margin-top:12px}
+  .modal .btn{flex:1;border-radius:10px;text-align:center}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+    background:#2D2A33;color:#fff;padding:10px 16px;border-radius:12px;font-size:12.5px;
+    opacity:0;transition:.2s;z-index:99;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <img class="panda" src="xiaobai-192.png" alt="小白">
+    <div><h1>习惯打卡</h1><div class="sub">小步坚持 · 连续天数 · Gist 多端同步</div></div>
+    <div class="top-right">
+      <a class="pill" href="index.html">← 工作台</a>
+      <span class="pill" id="syncPill"><span class="dot" id="syncDot"></span><span id="syncTxt">未配置同步</span></span>
+      <button class="btn" id="csvBtn" type="button">⬇ CSV</button>
+      <button class="btn" id="impBtn" type="button">导入</button>
+      <button class="btn" id="setBtn" type="button">设置</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><h2>今日打卡</h2><span class="tag" id="dateTag"></span></div>
+    <div class="kpis">
+      <div class="kpi"><div class="lb">今日完成</div><div class="v" id="kToday">-</div><div class="bar"><i id="bToday"></i></div></div>
+      <div class="kpi"><div class="lb">最长连续</div><div class="v" id="kBest">-</div></div>
+      <div class="kpi"><div class="lb">本周完成率</div><div class="v" id="kWeek">-</div></div>
+      <div class="kpi"><div class="lb">累计打卡</div><div class="v" id="kTotal">-</div></div>
+    </div>
+    <div class="h-list" id="hList" style="margin-top:14px"></div>
+    <div class="add">
+      <input id="newName" type="text" placeholder="新习惯，如「睡前拉伸 10 分钟」" maxlength="40">
+      <input id="newDesc" type="text" placeholder="备注/目标（可选）" maxlength="60">
+      <button class="btn pri" id="addBtn" type="button">+ 添加习惯</button>
+    </div>
+    <div class="note">点击圆圈打卡，点右侧 7 天小格可补记/取消任意一天。数据写入共享 Gist 的 <b>habits.json</b>，不影响记账、待办、轻体、番茄钟原有数据。</div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><h2>近 7 天热力表</h2><span class="tag">点格子补记</span></div>
+    <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
+  </div>
+</div>
+
+<div class="mask" id="mask">
+  <div class="modal" id="modalBody"></div>
+</div>
+<input type="file" id="fileIn" accept="application/json" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var KEY='ts_habits_state_v1';
+var TOKEN_KEY='ts_gist_token',ID_KEY='ts_gist_id';
+var GIST_FILE='habits.json';
+var S=null, gistTimer=null, pushing=false, dirty=false;
+
+function $(id){return document.getElementById(id)}
+function pad(n){return String(n).padStart(2,'0')}
+function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+var TODAY=ymd(new Date());
+function offsetDay(ds,n){var d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('show')},2200)}
+function token(){return localStorage.getItem(TOKEN_KEY)||''}
+function gid(){return localStorage.getItem(ID_KEY)||''}
+function enabled(){return !!token()&&!!gid()}
+function headers(){return {'Authorization':'Bearer '+token(),'Content-Type':'application/json','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+function setSyncUI(t,on){$('syncTxt').textContent=t;$('syncDot').className='dot'+(on?' on':'')}
+
+var DEFAULT_HABITS=[
+  {id:'hb_early',name:'23:30 前睡觉 · 睡眠 7h',desc:'睡眠不可砍',icon:'😴'},
+  {id:'hb_morning',name:'晨间提升 1 小时',desc:'读书/听书 + 当日 3 要事',icon:'🌅'},
+  {id:'hb_read',name:'通勤听书 / 读书',desc:'《纳瓦尔宝典》倍速 1.4',icon:'🎧'},
+  {id:'hb_steps',name:'步数达标 / 活动',desc:'日均 5723 步基线',icon:'🚶'},
+  {id:'hb_noshort',name:'不刷短视频 / 国际新闻',desc:'专注成长',icon:'🧠'},
+  {id:'hb_review',name:'当日复盘',desc:'记录 3 件收获',icon:'📝'}
+];
+function defaultState(){
+  return {version:1,habits:DEFAULT_HABITS.map(function(h){return Object.assign({},h)}),logs:{},updatedAt:new Date().toISOString()};
+}
+function normalize(o){
+  if(!o||typeof o!=='object')return defaultState();
+  var s={version:1,habits:Array.isArray(o.habits)?o.habits.filter(function(h){return h&&h.id&&h.name}):[],
+    logs:(o.logs&&typeof o.logs==='object')?o.logs:{},updatedAt:o.updatedAt||''};
+  s.habits.forEach(function(h){if(!h.icon)h.icon='✅';if(!h.desc)h.desc=''});
+  return s;
+}
+function safeParse(txt,label){
+  try{return JSON.parse(txt)}
+  catch(e){
+    var bk='ts_corrupt_'+label+'_'+Date.now();
+    try{localStorage.setItem(bk,txt)}catch(_){}
+    toast('检测到损坏数据，已备份到 '+bk+'，将从云端恢复');
+    return null;
+  }
+}
+function load(){
+  var raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+  return raw?(normalize(safeParse(raw,'habits'))||defaultState()):defaultState();
+}
+function save(){
+  S.updatedAt=new Date().toISOString();
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('本机存储写入失败')}
+  dirty=true;
+  schedulePush();
+}
+function localCount(){return (S.habits||[]).length}
+function mergeState(a,b){
+  var hs={},habits=[];
+  (a.habits||[]).concat(b.habits||[]).forEach(function(h){if(!hs[h.id]){hs[h.id]=1;habits.push(h)}});
+  var logs=Object.assign({},a.logs||{});
+  Object.keys(b.logs||{}).forEach(function(d){
+    logs[d]=Object.assign({},logs[d]||{},b.logs[d]);
+  });
+  return {version:1,habits:habits,logs:logs,updatedAt:new Date().toISOString()};
+}
+function gistFetch(url,opt,ms){
+  var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var o=Object.assign({},opt||{});
+  var timer=ctl?setTimeout(function(){ctl.abort()},ms||9000):null;
+  if(ctl)o.signal=ctl.signal;
+  return fetch(url,o).then(function(r){if(timer)clearTimeout(timer);return r},
+    function(e){if(timer)clearTimeout(timer);throw e});
+}
+async function gistPull(silent){
+  if(!enabled()){setSyncUI('未配置同步',false);return}
+  try{
+    var r=await gistFetch('https://api.github.com/gists/'+gid(),{headers:headers()});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    var d=await r.json(),f=d.files||{},txt=f[GIST_FILE]&&f[GIST_FILE].content;
+    if(!txt){setSyncUI('云端暂无习惯数据',false);return}
+    var remote=normalize(safeParse(txt,'habits_remote'));
+    if(!remote)return;
+    S=mergeState(S,remote);
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+    setSyncUI('云端已同步 · '+new Date().toLocaleTimeString('zh-CN'),true);
+    render();
+  }catch(e){setSyncUI('云端拉取失败：'+(e.message||e),false);if(!silent)toast('云端拉取失败')}
+}
+async function gistPush(){
+  if(!enabled()||pushing)return;
+  var id=gid();
+  // 空数据防覆盖：远端有数据时，先确认本机不是空浏览器
+  if(id){
+    try{
+      var rr=await gistFetch('https://api.github.com/gists/'+id,{headers:headers()});
+      if(rr.ok){
+        var rd=await rr.json(),rf=rd.files||{},rtxt=rf[GIST_FILE]&&rf[GIST_FILE].content;
+        if(rtxt){
+          var remote=normalize(safeParse(rtxt,'habits_remote'));
+          var rHas=remote.habits.length>0||Object.keys(remote.logs).length>0;
+          var lHas=S.habits.length>0||Object.keys(S.logs).length>0;
+          if(rHas&&!lHas){
+            S=remote;localStorage.setItem(KEY,JSON.stringify(S));dirty=false;render();
+            setSyncUI('已阻止空数据覆盖 · 已从云端恢复',true);
+            toast('已阻止空数据覆盖，已从云端恢复习惯数据');return;
+          }
+        }
+      }
+    }catch(e){}
+  }
+  pushing=true;
+  try{
+    var url=id?('https://api.github.com/gists/'+id):'https://api.github.com/gists';
+    var body=id?{files:{[GIST_FILE]:{content:JSON.stringify(S)}}}:
+      {public:false,files:{[GIST_FILE]:{content:JSON.stringify(S)}},description:'卢比工具集同步（习惯打卡）'};
+    var r=await gistFetch(url,{method:id?'PATCH':'POST',headers:headers(),body:JSON.stringify(body)},12000);
+    if(!r.ok){var e=await r.json().catch(function(){return{}});throw new Error(e.message||('HTTP '+r.status))}
+    if(!id){var nd=await r.json();localStorage.setItem(ID_KEY,nd.id)}
+    dirty=false;
+    setSyncUI('云端已同步 · '+new Date().toLocaleTimeString('zh-CN'),true);
+  }catch(e){setSyncUI('云端上传失败：'+(e.message||e),false)}
+  finally{pushing=false}
+}
+function schedulePush(){clearTimeout(gistTimer);gistTimer=setTimeout(function(){gistPush()},1200)}
+
+function streakOf(hid){
+  var n=0,d=TODAY;
+  if(!(S.logs[d]&&S.logs[d][hid]))d=offsetDay(d,-1);
+  while(S.logs[d]&&S.logs[d][hid]){n++;d=offsetDay(d,-1)}
+  return n;
+}
+function bestStreak(hid){
+  var ds=Object.keys(S.logs).filter(function(d){return S.logs[d]&&S.logs[d][hid]}).sort();
+  var best=0,cur=0,prev='';
+  ds.forEach(function(d){
+    if(prev&&offsetDay(prev,1)===d)cur++;else cur=1;
+    if(cur>best)best=cur;prev=d;
+  });
+  return best;
+}
+function toggle(hid,ds){
+  if(!S.logs[ds])S.logs[ds]={};
+  if(S.logs[ds][hid])delete S.logs[ds][hid];else S.logs[ds][hid]=true;
+  if(!Object.keys(S.logs[ds]).length)delete S.logs[ds];
+  save();render();
+}
+function render(){
+  var hs=S.habits||[];
+  $('dateTag').textContent=TODAY;
+  var doneToday=hs.filter(function(h){return S.logs[TODAY]&&S.logs[TODAY][h.id]}).length;
+  var best=hs.reduce(function(m,h){return Math.max(m,bestStreak(h.id))},0);
+  var total=0,weekDone=0,weekSlots=0;
+  Object.keys(S.logs).forEach(function(d){total+=Object.keys(S.logs[d]||{}).length});
+  var last7=[];for(var i=6;i>=0;i--)last7.push(offsetDay(TODAY,-i));
+  last7.forEach(function(d){weekSlots+=hs.length;weekDone+=Object.keys(S.logs[d]||{}).filter(function(k){return hs.some(function(h){return h.id===k})}).length});
+  $('kToday').innerHTML=doneToday+'<small>/'+hs.length+'</small>';
+  $('bToday').style.width=(hs.length?doneToday/hs.length*100:0)+'%';
+  $('kBest').innerHTML=best+'<small> 天</small>';
+  $('kWeek').innerHTML=(weekSlots?Math.round(weekDone/weekSlots*100):0)+'<small>%</small>';
+  $('kTotal').innerHTML=total+'<small> 次</small>';
+
+  $('hList').innerHTML=hs.length?hs.map(function(h){
+    var on=!!(S.logs[TODAY]&&S.logs[TODAY][h.id]);
+    var st=streakOf(h.id);
+    var dots=last7.map(function(d){
+      return '<span class="wd'+(S.logs[d]&&S.logs[d][h.id]?' on':'')+(d===TODAY?' today':'')+'" data-h="'+esc(h.id)+'" data-d="'+d+'" title="'+d+'">'
+        +(S.logs[d]&&S.logs[d][h.id]?'✓':'')+'</span>'
+    }).join('');
+    return '<div class="h-row'+(on?' done':'')+'">'
+      +'<div class="chk" data-toggle="'+esc(h.id)+'">'+(on?'✓':'')+'</div>'
+      +'<div class="h-name">'+esc(h.icon)+' '+esc(h.name)+(h.desc?'<div class="desc">'+esc(h.desc)+'</div>':'')+'</div>'
+      +'<span class="streak">'+(st>0?'连续 '+st+' 天':'待开始')+'</span>'
+      +'<div class="week-dots">'+dots+'</div>'
+      +'<button class="del" data-del="'+esc(h.id)+'" title="删除习惯">×</button></div>'
+  }).join(''):'<div class="empty">还没有习惯，下面添加一个吧</div>';
+
+  $('hList').querySelectorAll('[data-toggle]').forEach(function(el){
+    el.onclick=function(){toggle(el.getAttribute('data-toggle'),TODAY)};
+  });
+  $('hList').querySelectorAll('.wd').forEach(function(el){
+    el.onclick=function(){toggle(el.getAttribute('data-h'),el.getAttribute('data-d'))};
+  });
+  $('hList').querySelectorAll('[data-del]').forEach(function(el){
+    el.onclick=function(){
+      var id=el.getAttribute('data-del');
+      var h=hs.filter(function(x){return x.id===id})[0];
+      if(!h||!confirm('删除习惯「'+h.name+'」？打卡历史会保留在云端备份中，但不再显示。'))return;
+      S.habits=S.habits.filter(function(x){return x.id!==id});save();render();
+    };
+  });
+
+  var th='<tr><th>习惯</th>'+last7.map(function(d){return '<th>'+d.slice(5)+'</th>'}).join('')+'<th>连续</th></tr>';
+  var tr=hs.map(function(h){
+    return '<tr><td>'+esc(h.icon)+' '+esc(h.name)+'</td>'+last7.map(function(d){
+      var on=!!(S.logs[d]&&S.logs[d][h.id]);
+      return '<td><span class="cell'+(on?' on':'')+(d===TODAY?' today':'')+'" data-h="'+esc(h.id)+'" data-d="'+d+'">'
+        +(on?'✓':'·')+'</span></td>'
+    }).join('')+'<td>'+streakOf(h.id)+' 天</td></tr>'
+  }).join('');
+  $('heat').innerHTML=th+(tr||'<tr><td colspan="9" class="empty">暂无习惯</td></tr>');
+  $('heat').querySelectorAll('.cell').forEach(function(el){
+    el.onclick=function(){toggle(el.getAttribute('data-h'),el.getAttribute('data-d'))};
+  });
+}
+
+/* ===== 导出 / 导入 ===== */
+function download(name,content,mime){
+  var blob=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function csvCell(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+function exportCSV(){
+  var hs=S.habits||[];
+  var rows=[['习惯','备注','累计打卡','当前连续','最长连续'].concat([6,5,4,3,2,1,0].map(function(i){return offsetDay(TODAY,-i)}))];
+  hs.forEach(function(h){
+    var cnt=0;Object.keys(S.logs).forEach(function(d){if(S.logs[d]&&S.logs[d][h.id])cnt++});
+    rows.push([h.name,h.desc,cnt,streakOf(h.id),bestStreak(h.id)].concat(
+      [6,5,4,3,2,1,0].map(function(i){var d=offsetDay(TODAY,-i);return S.logs[d]&&S.logs[d][h.id]?'✓':''})));
+  });
+  download('习惯打卡_'+TODAY+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n'),'text/csv;charset=utf-8');
+  toast('已导出 CSV（Excel 可直接打开）');
+}
+function openImport(){
+  $('modalBody').innerHTML='<h3>导入习惯数据</h3><p>选择「合并」保留现有打卡记录，选择「覆盖」用备份文件替换本机数据（不会自动清空云端）。</p>'
+    +'<div class="row"><button class="btn pri" id="impMerge">合并导入</button><button class="btn" id="impOver">覆盖导入</button></div>'
+    +'<div class="row"><button class="btn" id="mClose">取消</button></div>';
+  $('mask').classList.add('show');
+  $('mClose').onclick=function(){$('mask').classList.remove('show')};
+  $('impMerge').onclick=function(){$('fileIn').dataset.mode='merge';$('fileIn').click()};
+  $('impOver').onclick=function(){$('fileIn').dataset.mode='over';$('fileIn').click()};
+}
+function openSet(){
+  $('modalBody').innerHTML='<h3>同步设置</h3><p>与工作台共用同一份 GitHub Token 与 Gist ID，习惯数据存 habits.json，不影响其他文件。</p>'
+    +'<div class="field"><label>GitHub Token</label><input id="tk" type="password" value="'+esc(token())+'"></div>'
+    +'<div class="field"><label>Gist ID</label><input id="gi" value="'+esc(gid())+'"></div>'
+    +'<div class="row"><button class="btn" id="mClose">取消</button><button class="btn pri" id="mSave">保存并同步</button></div>';
+  $('mask').classList.add('show');
+  $('mClose').onclick=function(){$('mask').classList.remove('show')};
+  $('mSave').onclick=function(){
+    localStorage.setItem(TOKEN_KEY,$('tk').value.trim());localStorage.setItem(ID_KEY,$('gi').value.trim());
+    $('mask').classList.remove('show');setSyncUI(enabled()?'同步已配置 · 正在拉取':'未配置同步',enabled());
+    if(enabled()){gistPull(true);setTimeout(gistPush,700)}
+  };
+}
+$('addBtn').onclick=function(){
+  var n=$('newName').value.trim();if(!n){toast('请输入习惯名称');return}
+  S.habits.push({id:'hb_'+Date.now().toString(36),name:n,desc:$('newDesc').value.trim(),icon:'✅'});
+  $('newName').value='';$('newDesc').value='';save();render();toast('已添加习惯');
+};
+$('newName').onkeydown=function(e){if(e.key==='Enter')$('addBtn').click()};
+$('csvBtn').onclick=exportCSV;
+$('impBtn').onclick=openImport;
+$('setBtn').onclick=openSet;
+$('mask').addEventListener('click',function(e){if(e.target===$('mask'))$('mask').classList.remove('show')});
+$('fileIn').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  var fr=new FileReader();
+  fr.onload=function(){
+    var d=safeParse(fr.result,'habits_import');if(!d){toast('文件格式不正确');return}
+    var inc=normalize(d);
+    S=($('fileIn').dataset.mode==='over')?inc:mergeState(S,inc);
+    save();render();$('mask').classList.remove('show');toast('导入完成');
+  };
+  fr.readAsText(f);e.target.value='';
+};
+
+S=load();render();
+setSyncUI(enabled()?'同步已配置 · 正在拉取':'未配置同步',enabled());
+if(enabled()){
+  gistPull(true);
+  setInterval(function(){gistPull(true)},30000);
+}
+})();
+</script>
+</body>
+</html>
