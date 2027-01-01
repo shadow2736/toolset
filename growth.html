@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>成长空间 · 项目 / 周复盘 / 灵感 · 小白工作台</title>
+<link rel="icon" type="image/png" href="xiaobai-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="xiaobai-180.png">
+<meta name="theme-color" content="#FF7A45">
+<style>
+  :root{--brand:#FF7A45;--brand2:#FF5C38;--bg1:#FFF3EC;--bg2:#FFE6D8;--ink:#2D2A33;
+    --ink2:#8A8290;--card:#fff;--line:#FFE3D5;--ok:#2EAD6B;--shadow:0 8px 26px rgba(255,92,56,.09)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2));color:var(--ink);min-height:100vh;padding-bottom:40px}
+  .wrap{max-width:980px;margin:0 auto;padding:16px 14px}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .panda{width:40px;height:40px;border-radius:12px;background:#fff;object-fit:contain;
+    box-shadow:0 3px 12px rgba(255,92,56,.12)}
+  .top h1{font-size:19px}
+  .top .sub{font-size:11.5px;color:var(--ink2);margin-top:2px}
+  .top-right{margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .pill,.btn{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;
+    font-size:12px;color:var(--ink2);cursor:pointer;box-shadow:0 2px 8px rgba(255,92,56,.06)}
+  .pill .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d0d0d8;margin-right:5px}
+  .pill .dot.on{background:var(--ok)}
+  .btn:hover,.pill:hover{border-color:#FFC9AE;color:var(--brand2)}
+  .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .btn.pri:hover{background:var(--brand2);color:#fff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;
+    box-shadow:var(--shadow);margin-bottom:14px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:14px;padding:8px 15px;
+    font-size:13px;cursor:pointer;color:var(--ink2)}
+  .tab.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+  @media(max-width:620px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:#FFF8F4;border:1px solid #FFE8DB;border-radius:14px;padding:11px}
+  .kpi .lb{font-size:11px;color:var(--ink2)}
+  .kpi .v{font-size:21px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .v small{font-size:11px;color:var(--ink2);font-weight:500}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  input,select,textarea{border:1px solid var(--line);border-radius:11px;padding:9px 11px;
+    font-size:13px;background:#fff;outline:0;color:var(--ink);font-family:inherit}
+  input:focus,textarea:focus,select:focus{border-color:var(--brand)}
+  textarea{width:100%;resize:vertical;min-height:64px;line-height:1.5}
+  .item{border:1px solid #FFECE0;background:#FFFBF8;border-radius:13px;padding:12px;margin-bottom:9px}
+  .item .t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .item .t b{font-size:14px;flex:1;min-width:120px}
+  .tag{font-size:10.5px;color:var(--brand2);background:#FFF2EA;border:1px solid #FFE0CE;
+    border-radius:9px;padding:2px 7px;white-space:nowrap}
+  .tag.ok{color:var(--ok);background:#F0FBF5;border-color:#CDEBDC}
+  .tag.grey{color:var(--ink2);background:#fff;border-color:var(--line)}
+  .item .d{font-size:12px;color:var(--ink2);margin-top:6px;line-height:1.6;white-space:pre-wrap}
+  .bar{height:5px;background:#F3E3DA;border-radius:4px;margin-top:9px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand);border-radius:4px}
+  .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .mini{border:1px solid var(--line);background:#fff;border-radius:9px;padding:4px 9px;
+    font-size:11px;color:var(--ink2);cursor:pointer}
+  .mini:hover{border-color:var(--brand);color:var(--brand2)}
+  .empty{text-align:center;color:var(--ink2);font-size:12.5px;padding:18px;background:#FFFBF8;border-radius:12px}
+  .note{font-size:11.5px;color:var(--ink2);line-height:1.6;background:#FFF8F4;
+    border:1px dashed #FFD9C5;border-radius:12px;padding:10px 12px;margin-top:10px}
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.38);display:none;align-items:center;
+    justify-content:center;z-index:50;padding:18px}
+  .mask.show{display:flex}
+  .modal{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:400px}
+  .modal h3{font-size:16px;margin-bottom:8px}
+  .modal p{font-size:12px;color:var(--ink2);line-height:1.6;margin-bottom:12px}
+  .modal .field{margin-bottom:10px}
+  .modal label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}
+  .modal input{width:100%}
+  .modal .row{display:flex;gap:8px;margin-top:12px}
+  .modal .btn{flex:1;border-radius:10px;text-align:center}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);
+    background:#2D2A33;color:#fff;padding:10px 16px;border-radius:12px;font-size:12.5px;
+    opacity:0;transition:.2s;z-index:99;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <img class="panda" src="xiaobai-192.png" alt="小白">
+    <div><h1>成长空间</h1><div class="sub">项目跟进 · 每周复盘 · 灵感速记</div></div>
+    <div class="top-right">
+      <a class="pill" href="index.html">← 工作台</a>
+      <span class="pill"><span class="dot" id="syncDot"></span><span id="syncTxt">未配置同步</span></span>
+      <button class="btn" id="csvBtn" type="button">⬇ CSV</button>
+      <button class="btn" id="impBtn" type="button">导入</button>
+      <button class="btn" id="setBtn" type="button">设置</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="lb">进行中项目</div><div class="v" id="kpActive">-</div></div>
+    <div class="kpi"><div class="lb">已完成项目</div><div class="v" id="kpDone">-</div></div>
+    <div class="kpi"><div class="lb">周复盘篇数</div><div class="v" id="kpReview">-</div></div>
+    <div class="kpi"><div class="lb">灵感速记</div><div class="v" id="kpIdea">-</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="projects" type="button">🚀 项目跟进</button>
+    <button class="tab" data-tab="reviews" type="button">🗓 每周复盘</button>
+    <button class="tab" data-tab="ideas" type="button">💡 灵感速记</button>
+  </div>
+
+  <div class="card" id="panel"></div>
+</div>
+
+<div class="mask" id="mask"><div class="modal" id="modalBody"></div></div>
+<input type="file" id="fileIn" accept="application/json" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var KEY='ts_growth_state_v1',TOKEN_KEY='ts_gist_token',ID_KEY='ts_gist_id',GIST_FILE='growth.json';
+var S=null,tab='projects',gistTimer=null,pushing=false;
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad(n){return String(n).padStart(2,'0')}
+function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function weekKey(){var d=new Date(),t=new Date(d.getFullYear(),d.getMonth(),d.getDate());t.setDate(t.getDate()+3-((t.getDay()+6)%7));var y0=new Date(t.getFullYear(),0,4);return t.getFullYear()+'-W'+pad(Math.ceil((((t-y0)/86400000)+1)/7))}
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(function(){e.classList.remove('show')},2200)}
+function token(){return localStorage.getItem(TOKEN_KEY)||''}
+function gid(){return localStorage.getItem(ID_KEY)||''}
+function enabled(){return !!token()&&!!gid()}
+function headers(){return {'Authorization':'Bearer '+token(),'Content-Type':'application/json','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+function setSyncUI(t,on){$('syncTxt').textContent=t;$('syncDot').className='dot'+(on?' on':'')}
+function defaultState(){return {version:1,projects:[],reviews:[],ideas:[],updatedAt:''}}
+function normalize(o){
+  if(!o||typeof o!=='object')return defaultState();
+  return {version:1,
+    projects:Array.isArray(o.projects)?o.projects.filter(function(x){return x&&x.id}):[],
+    reviews:Array.isArray(o.reviews)?o.reviews.filter(function(x){return x&&x.id}):[],
+    ideas:Array.isArray(o.ideas)?o.ideas.filter(function(x){return x&&x.id}):[],
+    updatedAt:o.updatedAt||''};
+}
+function safeParse(txt,label){
+  try{return JSON.parse(txt)}
+  catch(e){try{localStorage.setItem('ts_corrupt_'+label+'_'+Date.now(),txt)}catch(_){}
+    toast('检测到损坏数据，已本地备份，将从云端恢复');return null}
+}
+function load(){var r=null;try{r=localStorage.getItem(KEY)}catch(e){}
+  return r?(normalize(safeParse(r,'growth'))||defaultState()):defaultState()}
+function save(){S.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  schedulePush()}
+function mergeState(a,b){
+  function mergeArr(x,y){var seen={},out=[];(x||[]).concat(y||[]).forEach(function(it){if(!seen[it.id]){seen[it.id]=1;out.push(it)}});return out}
+  return {version:1,projects:mergeArr(a.projects,b.projects),reviews:mergeArr(a.reviews,b.reviews),
+    ideas:mergeArr(a.ideas,b.ideas),updatedAt:new Date().toISOString()};
+}
+function gistFetch(url,opt,ms){
+  var ctl=(typeof AbortController!=='undefined')?new AbortController():null,o=Object.assign({},opt||{});
+  var timer=ctl?setTimeout(function(){ctl.abort()},ms||9000):null;if(ctl)o.signal=ctl.signal;
+  return fetch(url,o).then(function(r){if(timer)clearTimeout(timer);return r},
+    function(e){if(timer)clearTimeout(timer);throw e});
+}
+async function gistPull(silent){
+  if(!enabled()){setSyncUI('未配置同步',false);return}
+  try{
+    var r=await gistFetch('https://api.github.com/gists/'+gid(),{headers:headers()});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    var d=await r.json(),f=d.files||{},txt=f[GIST_FILE]&&f[GIST_FILE].content;
+    if(!txt){setSyncUI('云端暂无成长数据',false);return}
+    var remote=normalize(safeParse(txt,'growth_remote'));if(!remote)return;
+    S=mergeState(S,remote);localStorage.setItem(KEY,JSON.stringify(S));
+    setSyncUI('云端已同步 · '+new Date().toLocaleTimeString('zh-CN'),true);render();
+  }catch(e){setSyncUI('云端拉取失败：'+(e.message||e),false);if(!silent)toast('云端拉取失败')}
+}
+async function gistPush(){
+  if(!enabled()||pushing)return;var id=gid();
+  if(id){
+    try{
+      var rr=await gistFetch('https://api.github.com/gists/'+id,{headers:headers()});
+      if(rr.ok){var rd=await rr.json(),rf=rd.files||{},rt=rf[GIST_FILE]&&rf[GIST_FILE].content;
+        if(rt){var remote=normalize(safeParse(rt,'growth_remote'));
+          var rHas=remote.projects.length+remote.reviews.length+remote.ideas.length>0;
+          var lHas=S.projects.length+S.reviews.length+S.ideas.length>0;
+          if(rHas&&!lHas){S=remote;localStorage.setItem(KEY,JSON.stringify(S));render();
+            setSyncUI('已阻止空数据覆盖 · 已从云端恢复',true);toast('已阻止空数据覆盖');return}
+        }}
+    }catch(e){}
+  }
+  pushing=true;
+  try{
+    var url=id?('https://api.github.com/gists/'+id):'https://api.github.com/gists';
+    var body=id?{files:{[GIST_FILE]:{content:JSON.stringify(S)}}}:
+      {public:false,files:{[GIST_FILE]:{content:JSON.stringify(S)}},description:'卢比工具集同步（成长空间）'};
+    var r=await gistFetch(url,{method:id?'PATCH':'POST',headers:headers(),body:JSON.stringify(body)},12000);
+    if(!r.ok){var e=await r.json().catch(function(){return{}});throw new Error(e.message||('HTTP '+r.status))}
+    if(!id){var nd=await r.json();localStorage.setItem(ID_KEY,nd.id)}
+    setSyncUI('云端已同步 · '+new Date().toLocaleTimeString('zh-CN'),true);
+  }catch(e){setSyncUI('云端上传失败：'+(e.message||e),false)}
+  finally{pushing=false}
+}
+function schedulePush(){clearTimeout(gistTimer);gistTimer=setTimeout(function(){gistPush()},1200)}
+
+function statusTag(st){return st==='done'?'<span class="tag ok">已完成</span>':(st==='hold'?'<span class="tag grey">暂停</span>':'<span class="tag">进行中</span>')}
+function render(){
+  $('kpActive').textContent=S.projects.filter(function(p){return p.status==='active'}).length;
+  $('kpDone').textContent=S.projects.filter(function(p){return p.status==='done'}).length;
+  $('kpReview').textContent=S.reviews.length;
+  $('kpIdea').textContent=S.ideas.length;
+  document.querySelectorAll('.tab').forEach(function(b){b.classList.toggle('on',b.dataset.tab===tab)});
+  var h='';
+  if(tab==='projects'){
+    h='<div class="row"><input id="pName" placeholder="项目名称" style="flex:1;min-width:160px">'
+      +'<input id="pNext" placeholder="下一步动作" style="flex:1.3;min-width:180px">'
+      +'<input id="pDue" type="date" title="截止日期">'
+      +'<select id="pStatus"><option value="active">进行中</option><option value="hold">暂停</option><option value="done">已完成</option></select>'
+      +'<button class="btn pri" id="pAdd" type="button">+ 添加</button></div>';
+    h+=S.projects.length?S.projects.map(function(p){
+      return '<div class="item" data-pid="'+esc(p.id)+'"><div class="t"><b>'+esc(p.name)+'</b>'+statusTag(p.status)
+        +(p.due?'<span class="tag grey">截止 '+esc(p.due)+'</span>':'')+'</div>'
+        +(p.next?'<div class="d">下一步：'+esc(p.next)+'</div>':'')
+        +'<div class="bar"><i style="width:'+Number(p.progress||0)+'%"></i></div>'
+        +'<div class="acts"><button class="mini" data-pg="+">进度 +10%</button><button class="mini" data-pg="-">进度 -10%</button>'
+        +'<button class="mini" data-pst="done">标完成</button><button class="mini" data-pst="active">重启</button>'
+        +'<button class="mini" data-pdel="1">删除</button><span class="tag grey">'+Number(p.progress||0)+'%</span></div></div>'
+    }).join(''):'<div class="empty">还没有项目，填一行开始跟进</div>';
+  }else if(tab==='reviews'){
+    h='<div class="row"><span class="tag">本周 '+weekKey()+'</span></div>'
+      +'<div class="row"><textarea id="rGood" placeholder="本周做得好的 3 件事"></textarea></div>'
+      +'<div class="row"><textarea id="rBad" placeholder="不足 / 踩坑 / 浪费的时间"></textarea></div>'
+      +'<div class="row"><textarea id="rNext" placeholder="下周最重要的 3 件事"></textarea></div>'
+      +'<div class="row"><input id="rScore" type="number" min="1" max="10" placeholder="本周评分 1-10" style="width:150px">'
+      +'<button class="btn pri" id="rAdd" type="button">+ 保存复盘</button></div>';
+    h+=S.reviews.length?S.reviews.slice().reverse().map(function(r){
+      return '<div class="item"><div class="t"><b>'+esc(r.week)+'</b>'
+        +(r.score?'<span class="tag">评分 '+esc(r.score)+'/10</span>':'')
+        +'<span class="tag grey">'+esc((r.created||'').slice(0,10))+'</span>'
+        +'<button class="mini" data-rdel="'+esc(r.id)+'">删除</button></div>'
+        +(r.good?'<div class="d">✅ 做得好：'+esc(r.good)+'</div>':'')
+        +(r.bad?'<div class="d">⚠️ 不足：'+esc(r.bad)+'</div>':'')
+        +(r.next?'<div class="d">🎯 下周：'+esc(r.next)+'</div>':'')+'</div>'
+    }).join(''):'<div class="empty">还没有周复盘，周日花 15 分钟记一次</div>';
+  }else{
+    h='<div class="row"><input id="iText" placeholder="一句话记下灵感，别让它跑掉…" style="flex:1;min-width:200px">'
+      +'<input id="iTags" placeholder="标签（可选）" style="width:140px">'
+      +'<button class="btn pri" id="iAdd" type="button">+ 速记</button></div>';
+    h+=S.ideas.length?S.ideas.slice().reverse().map(function(it){
+      return '<div class="item" data-iid="'+esc(it.id)+'"><div class="t"><b>💡 '+esc(it.text)+'</b>'
+        +(it.tags?'<span class="tag">'+esc(it.tags)+'</span>':'')
+        +'<span class="tag grey">'+esc((it.created||'').slice(0,16).replace('T',' '))+'</span>'
+        +'<button class="mini" data-idel="1">删除</button></div></div>'
+    }).join(''):'<div class="empty">还没有灵感速记</div>';
+  }
+  $('panel').innerHTML=h;
+  bind();
+}
+function bind(){
+  if(tab==='projects'){
+    $('pAdd').onclick=function(){
+      var n=$('pName').value.trim();if(!n){toast('请输入项目名称');return}
+      S.projects.push({id:'pj_'+Date.now().toString(36),name:n,next:$('pNext').value.trim(),
+        due:$('pDue').value,status:$('pStatus').value,progress:0,created:today()});
+      save();render();toast('已添加项目');
+    };
+    $('panel').querySelectorAll('[data-pg]').forEach(function(b){b.onclick=function(){
+      var pid=b.closest('.item').getAttribute('data-pid'),p=S.projects.filter(function(x){return x.id===pid})[0];
+      if(!p)return;p.progress=Math.max(0,Math.min(100,(Number(p.progress)||0)+(b.dataset.pg==='+'?10:-10)));save();render();
+    }});
+    $('panel').querySelectorAll('[data-pst]').forEach(function(b){b.onclick=function(){
+      var pid=b.closest('.item').getAttribute('data-pid'),p=S.projects.filter(function(x){return x.id===pid})[0];
+      if(!p)return;p.status=b.dataset.pst;if(p.status==='done')p.progress=100;save();render();
+    }});
+    $('panel').querySelectorAll('[data-pdel]').forEach(function(b){b.onclick=function(){
+      var pid=b.closest('.item').getAttribute('data-pid'),p=S.projects.filter(function(x){return x.id===pid})[0];
+      if(!p||!confirm('删除项目「'+p.name+'」？'))return;
+      S.projects=S.projects.filter(function(x){return x.id!==p.id});save();render();
+    }});
+  }else if(tab==='reviews'){
+    $('rAdd').onclick=function(){
+      var g=$('rGood').value.trim(),b=$('rBad').value.trim(),n=$('rNext').value.trim();
+      if(!g&&!b&&!n){toast('至少填一项');return}
+      S.reviews.push({id:'rv_'+Date.now().toString(36),week:weekKey(),good:g,bad:b,next:n,
+        score:$('rScore').value,created:new Date().toISOString()});
+      save();render();toast('已保存周复盘');
+    };
+    $('panel').querySelectorAll('[data-rdel]').forEach(function(b){b.onclick=function(){
+      var id=b.getAttribute('data-rdel');
+      if(!confirm('删除这条周复盘？'))return;
+      S.reviews=S.reviews.filter(function(x){return x.id!==id});save();render();
+    }});
+  }else{
+    $('iAdd').onclick=function(){
+      var t=$('iText').value.trim();if(!t){toast('先写点什么');return}
+      S.ideas.push({id:'id_'+Date.now().toString(36),text:t,tags:$('iTags').value.trim(),created:new Date().toISOString()});
+      save();render();toast('已记下灵感');
+    };
+    $('iText').onkeydown=function(e){if(e.key==='Enter')$('iAdd').click()};
+    $('panel').querySelectorAll('[data-idel]').forEach(function(b){b.onclick=function(){
+      var id=b.closest('.item').getAttribute('data-iid');
+      S.ideas=S.ideas.filter(function(x){return x.id!==id});save();render();
+    }});
+  }
+}
+document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){tab=b.dataset.tab;render()}});
+
+/* ===== 导出 / 导入 ===== */
+function download(name,content,mime){
+  var blob=new Blob([content],{type:mime||'text/plain;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function cc(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+function csvOf(rows){return '\ufeff'+rows.map(function(r){return r.map(cc).join(',')}).join('\r\n')}
+function exportCSV(){
+  var r1=[['项目','状态','进度%','下一步','截止日','创建日']].concat(S.projects.map(function(p){return [p.name,p.status,p.progress||0,p.next,p.due,p.created]}));
+  var r2=[['周次','评分','做得好','不足','下周计划','记录时间']].concat(S.reviews.map(function(x){return [x.week,x.score,x.good,x.bad,x.next,(x.created||'').slice(0,10)]}));
+  var r3=[['灵感','标签','记录时间']].concat(S.ideas.map(function(x){return [x.text,x.tags,(x.created||'').slice(0,16)]}));
+  download('成长空间_'+today()+'.csv',csvOf(r1)+'\r\n\r\n'+csvOf(r2)+'\r\n\r\n'+csvOf(r3),'text/csv;charset=utf-8');
+  toast('已导出 CSV（含项目/复盘/灵感三段）');
+}
+function openImport(){
+  $('modalBody').innerHTML='<h3>导入成长数据</h3><p>「合并」按 id 去重保留现有记录；「覆盖」用备份替换本机数据。</p>'
+    +'<div class="row"><button class="btn pri" id="impMerge">合并导入</button><button class="btn" id="impOver">覆盖导入</button></div>'
+    +'<div class="row"><button class="btn" id="mClose">取消</button></div>';
+  $('mask').classList.add('show');
+  $('mClose').onclick=function(){$('mask').classList.remove('show')};
+  $('impMerge').onclick=function(){$('fileIn').dataset.mode='merge';$('fileIn').click()};
+  $('impOver').onclick=function(){$('fileIn').dataset.mode='over';$('fileIn').click()};
+}
+function openSet(){
+  $('modalBody').innerHTML='<h3>同步设置</h3><p>与工作台共用 GitHub Token 与 Gist ID，数据存 growth.json。</p>'
+    +'<div class="field"><label>GitHub Token</label><input id="tk" type="password" value="'+esc(token())+'"></div>'
+    +'<div class="field"><label>Gist ID</label><input id="gi" value="'+esc(gid())+'"></div>'
+    +'<div class="row"><button class="btn" id="mClose">取消</button><button class="btn pri" id="mSave">保存并同步</button></div>';
+  $('mask').classList.add('show');
+  $('mClose').onclick=function(){$('mask').classList.remove('show')};
+  $('mSave').onclick=function(){
+    localStorage.setItem(TOKEN_KEY,$('tk').value.trim());localStorage.setItem(ID_KEY,$('gi').value.trim());
+    $('mask').classList.remove('show');setSyncUI(enabled()?'同步已配置 · 正在拉取':'未配置同步',enabled());
+    if(enabled()){gistPull(true);setTimeout(gistPush,700)}
+  };
+}
+$('csvBtn').onclick=exportCSV;$('impBtn').onclick=openImport;$('setBtn').onclick=openSet;
+$('mask').addEventListener('click',function(e){if(e.target===$('mask'))$('mask').classList.remove('show')});
+$('fileIn').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;var fr=new FileReader();
+  fr.onload=function(){var d=safeParse(fr.result,'growth_import');if(!d){toast('文件格式不正确');return}
+    var inc=normalize(d);S=($('fileIn').dataset.mode==='over')?inc:mergeState(S,inc);
+    save();render();$('mask').classList.remove('show');toast('导入完成')};
+  fr.readAsText(f);e.target.value='';
+};
+S=load();render();
+setSyncUI(enabled()?'同步已配置 · 正在拉取':'未配置同步',enabled());
+if(enabled()){gistPull(true);setInterval(function(){gistPull(true)},30000)}
+})();
+</script>
+</body>
+</html>
