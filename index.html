@@ -252,7 +252,7 @@
       <!-- 第二层：今天要做 -->
       <div class="card">
         <div class="hd"><h2>今天要做</h2><span class="tag">按开始时间排序</span></div>
-        <div class="sec">今日命中的一周计划 <span id="wpCnt"></span></div>
+        <div class="sec">今日日课（习惯打卡 · 按星期命中） <span id="wpCnt"></span></div>
         <div class="items" id="wpList"></div>
         <div class="sec">逾期 / 待处理 <span id="odCnt"></span></div>
         <div class="items" id="odList"></div>
@@ -313,8 +313,8 @@
 <div class="mask" id="mask">
   <div class="modal">
     <h3>工作台设置</h3>
-    <p>一次填完，工作台与四个工具共用同一份 Gist；小白口令仅存本机浏览器，用于 AI 对话与速记。</p>
-    <div class="field"><label>GitHub Token（需 gist 权限）</label><input id="syncToken" type="password" placeholder="ghp_..."></div>
+    <p>一次填完，工作台与六个工具共用同一份 Gist。<b>luby2026 是小白助理口令</b>，只填在第三栏；第一栏必须填 <b>ghp_ 开头的 GitHub Token</b>，否则同步会失败。</p>
+    <div class="field"><label>GitHub Token（需 gist 权限，ghp_ 开头）</label><input id="syncToken" type="password" placeholder="ghp_..."></div>
     <div class="field"><label>Gist ID（留空 = 首次上传自动创建）</label><input id="syncGistId" placeholder="如 e8f1f414..."></div>
     <div class="field"><label>小白助理访问口令</label><input id="xbToken" type="password" placeholder="与手机端小白 PWA 相同"></div>
     <div class="status" id="setStatus"></div>
@@ -430,19 +430,25 @@ function render(){
   document.getElementById('dateBig').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日 '+WD[dow];
 
   var tasks=SNAP.tasks||[];
-  var hit=tasks.filter(function(t){return taskDue(t,ds,dow)&&t.listId==='weekplan'});
-  var rows=expandRows(hit,ds);
+  var hb=(SNAP.habits||{}), hAll=hb.habits||[], hLogs=hb.logs||{};
+  // 今日日课以 habits.json 为准，按星期命中 + 时刻排序
+  var rows=hAll.filter(function(h){return !h.days||h.days.indexOf(dow)>=0})
+    .sort(function(a,b){return (a.time||'99:99').localeCompare(b.time||'99:99')})
+    .map(function(h){
+      return {tm:h.time||'',text:h.name,group:h.group||'',
+        done:!!(hLogs[ds]&&hLogs[ds][h.id]),step:true};
+    });
   var overdue=tasks.filter(function(t){
     return !t.rep&&!t.done&&t.due&&t.due<ds&&t.listId!=='huankuan'
   }).sort(function(a,b){return (a.due||'').localeCompare(b.due||'')});
   document.getElementById('wpCnt').textContent='('+rows.length+' 条)';
   document.getElementById('odCnt').textContent='('+overdue.length+' 条)';
   document.getElementById('wpList').innerHTML=rows.length?rows.map(function(r){
-    return '<div class="item'+(r.step?' step':'')+(r.done?' done':'')+'"><div class="tm">'
+    return '<div class="item step'+(r.done?' done':'')+'" data-open="habits" style="cursor:pointer"><div class="tm">'
       +(r.tm||'--:--')+'</div><div class="tx">'+esc(r.text)
       +(r.group?'<div class="sub">'+esc(r.group)+'</div>':'')
-      +'</div>'+(r.step?'<span class="badge">'+(r.done?'已完成':'子步骤')+'</span>':'')+'</div>'
-  }).join(''):'<div class="empty">今天没有命中的循环计划</div>';
+      +'</div><span class="badge">'+(r.done?'✓ 已打卡':'去打卡')+'</span></div>'
+  }).join(''):'<div class="empty">今天没有命中的日课 · 点「习惯打卡」添加</div>';
   document.getElementById('odList').innerHTML=overdue.length?overdue.slice(0,8).map(function(t){
     return '<div class="item over"><div class="tm">'+esc(t.due.slice(5))+'</div><div class="tx">'+esc(t.title)+'</div><span class="badge">逾期</span></div>'
   }).join(''):'<div class="empty">没有逾期事项</div>';
@@ -451,10 +457,7 @@ function render(){
   var recs=(SNAP.records||[]).filter(function(r){return r.date===ds&&r.type==='exp'});
   var spent=recs.reduce(function(n,r){return n+Number(r.amount||0)},0);
   var totalRows=rows.length;
-  var doneRows=rows.filter(function(r){
-    if(r.step)return r.done;
-    return (r.t.doneDates||[]).indexOf(ds)>=0;
-  }).length;
+  var doneRows=rows.filter(function(r){return r.done}).length;
   document.getElementById('kTodo').innerHTML=doneRows+'<small>/'+totalRows+'</small>';
   document.getElementById('bTodo').style.width=(totalRows?doneRows/totalRows:0)*100+'%';
   document.getElementById('kMoney').innerHTML='¥'+spent.toFixed(0)+'<small>/40</small>';
@@ -481,12 +484,13 @@ function render(){
   }
 
   /* ===== 驾驶舱：习惯 / 专注 / 支出对比 / 项目 ===== */
-  var hb=(SNAP.habits||{}),hList=hb.habits||[],hLogs=hb.logs||{};
-  var hDone=hList.filter(function(x){return hLogs[ds]&&hLogs[ds][x.id]}).length;
-  document.getElementById('kHabit').innerHTML=hList.length?(hDone+'<small>/'+hList.length+'</small>'):'<small>未配置</small>';
-  document.getElementById('habitChips').innerHTML=hList.length?hList.slice(0,6).map(function(x){
+  var todayH=hList.filter(function(x){return !x.days||x.days.indexOf(dow)>=0})
+    .sort(function(a,b){return (a.time||'99:99').localeCompare(b.time||'99:99')});
+  var hDone=todayH.filter(function(x){return hLogs[ds]&&hLogs[ds][x.id]}).length;
+  document.getElementById('kHabit').innerHTML=todayH.length?(hDone+'<small>/'+todayH.length+'</small>'):'<small>未配置</small>';
+  document.getElementById('habitChips').innerHTML=todayH.length?todayH.slice(0,6).map(function(x){
     var on=!!(hLogs[ds]&&hLogs[ds][x.id]);
-    return '<span class="hb-chip'+(on?' done':'')+'">'+(on?'✓ ':'○ ')+esc((x.name||'').slice(0,9))+'</span>'
+    return '<span class="hb-chip'+(on?' done':'')+'">'+(on?'✓ ':'○ ')+(x.time?esc(x.time)+' ':'')+esc((x.name||'').slice(0,8))+'</span>'
   }).join(''):'<span class="hb-chip">点「习惯打卡」添加</span>';
 
   var pomo=(SNAP.pomo||[]).filter(function(r){return !r.date||r.date===ds||String(r.ts||'').slice(0,10)===ds});
@@ -674,7 +678,11 @@ document.getElementById('setBtn').onclick=openSet;
 document.getElementById('mClose').onclick=function(){mask.classList.remove('show')};
 mask.addEventListener('click',function(e){if(e.target===mask)mask.classList.remove('show')});
 document.getElementById('mSave').onclick=function(){
-  localStorage.setItem(TOKEN_KEY,document.getElementById('syncToken').value.trim());
+  var tk=document.getElementById('syncToken').value.trim();
+  if(tk&&!/^(ghp_|github_pat_|gho_|ghu_)/.test(tk)){
+    alert('第一栏需要 GitHub Token（ghp_ 开头）。\n「luby2026」是小白助理口令，请填到第三栏「小白助理访问口令」。');return;
+  }
+  localStorage.setItem(TOKEN_KEY,tk);
   localStorage.setItem(ID_KEY,document.getElementById('syncGistId').value.trim());
   XB=document.getElementById('xbToken').value.trim();
   if(XB)localStorage.setItem(XB_KEY,XB);else localStorage.removeItem(XB_KEY);
@@ -687,6 +695,9 @@ document.getElementById('mSave').onclick=function(){
 var fv=document.getElementById('frameView'), fvFrame=document.getElementById('fvFrame');
 document.querySelectorAll('.tool').forEach(function(c){
   c.addEventListener('click',function(){openTool(c.getAttribute('data-open'))});
+});
+document.getElementById('wpList').addEventListener('click',function(e){
+  if(e.target.closest('[data-open="habits"]'))openTool('habits');
 });
 function openTool(k){
   var m=META[k];if(!m)return;
