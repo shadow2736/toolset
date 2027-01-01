@@ -103,6 +103,8 @@
     <div class="top-right">
       <a class="pill" href="index.html">← 工作台</a>
       <span class="pill" id="syncPill"><span class="dot" id="syncDot"></span><span id="syncTxt">未配置同步</span></span>
+      <button class="btn" id="pullBtn" type="button">⟳ 重新拉取</button>
+      <button class="btn" id="allBtn" type="button">显示全部</button>
       <button class="btn" id="csvBtn" type="button">⬇ CSV</button>
       <button class="btn" id="impBtn" type="button">导入</button>
       <button class="btn" id="setBtn" type="button">设置</button>
@@ -123,7 +125,7 @@
       <input id="newDesc" type="text" placeholder="备注/目标（可选）" maxlength="60">
       <button class="btn pri" id="addBtn" type="button">+ 添加习惯</button>
     </div>
-    <div class="note">点击圆圈打卡，点右侧 7 天小格可补记/取消任意一天。数据写入共享 Gist 的 <b>habits.json</b>，不影响记账、待办、轻体、番茄钟原有数据。</div>
+    <div class="note">已从「待办清单 → 一周计划」把<b>日课</b>内容迁移至此，按星期自动命中（工作日 / 周天分开显示，点「显示全部」可看全 12 条）。点击圆圈打卡，点右侧 7 天小格可补记/取消任意一天；数据写入共享 Gist 的 <b>habits.json</b>，待办原有数据保留不删。</div>
   </div>
 
   <div class="card">
@@ -157,15 +159,28 @@ function token(){return localStorage.getItem(TOKEN_KEY)||''}
 function gid(){return localStorage.getItem(ID_KEY)||''}
 function enabled(){return !!token()&&!!gid()}
 function headers(){return {'Authorization':'Bearer '+token(),'Content-Type':'application/json','Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
-function setSyncUI(t,on){$('syncTxt').textContent=t;$('syncDot').className='dot'+(on?' on':'')}
+function setSyncUI(t,on){
+  $('syncTxt').textContent=t;$('syncDot').className='dot'+(on?' on':'');
+  var tk=token();
+  if(tk&&!/^(ghp_|github_pat_|gho_|ghu_)/.test(tk)&&/同步失败|拉取失败|401|Bad credentials/.test(t)){
+    toast('你填的可能是「小白助理口令 luby2026」，不是 GitHub Token；请填 ghp_ 开头的 Token');
+  }
+}
 
+/* 默认来自 todo.json「日课」迁移；每条带 days（0=周日）与 time，按星期自动命中 */
 var DEFAULT_HABITS=[
-  {id:'hb_early',name:'23:30 前睡觉 · 睡眠 7h',desc:'睡眠不可砍',icon:'😴'},
-  {id:'hb_morning',name:'晨间提升 1 小时',desc:'读书/听书 + 当日 3 要事',icon:'🌅'},
-  {id:'hb_read',name:'通勤听书 / 读书',desc:'《纳瓦尔宝典》倍速 1.4',icon:'🎧'},
-  {id:'hb_steps',name:'步数达标 / 活动',desc:'日均 5723 步基线',icon:'🚶'},
-  {id:'hb_noshort',name:'不刷短视频 / 国际新闻',desc:'专注成长',icon:'🧠'},
-  {id:'hb_review',name:'当日复盘',desc:'记录 3 件收获',icon:'📝'}
+  {id:'hb_wp_1',name:'起床·洗漱·拉伸·喝水（不碰手机）',desc:'[工作日日课] · 06:30',icon:'⏰',time:'06:30',days:[1,2,3,4,5,6],group:'工作日日课'},
+  {id:'hb_wp_2',name:'晨间提升：读书/听书 + 写当日3件要事',desc:'[工作日日课] · 07:30',icon:'🌅',time:'07:30',days:[1,2,3,4,5,6],group:'工作日日课'},
+  {id:'hb_wp_3',name:'通勤听书《纳瓦尔宝典》(微信读书·倍速1.4)',desc:'[通勤听书] · 08:00',icon:'🎧',time:'08:00',days:[1,2,3,4,5,6],group:'通勤听书'},
+  {id:'hb_wp_4',name:'工作·上午攻引流/内容（保小红书笔记）',desc:'[工作日日课] · 10:00',icon:'💻',time:'10:00',days:[1,2,3,4,5,6],group:'工作日日课'},
+  {id:'hb_wp_5',name:'工作·下午企微承接/当日复盘',desc:'[工作日日课] · 13:00',icon:'📊',time:'13:00',days:[1,2,3,4,5,6],group:'工作日日课'},
+  {id:'hb_wp_6',name:'晚餐·陪伴放松（不看工作群）',desc:'[工作日日课] · 20:30',icon:'🍚',time:'20:30',days:[1,2,3,4,5,6],group:'工作日日课'},
+  {id:'hb_wp_7',name:'晚间块：副业/自我提升轮替',desc:'[工作日日课] · 21:30',icon:'🌙',time:'21:30',days:[1,2,3,4,5,6],group:'工作日日课'},
+  {id:'hb_wp_8',name:'睡眠7h（不可砍）',desc:'[工作日日课] · 23:30',icon:'😴',time:'23:30',days:[1,2,3,4,5,6],group:'工作日日课'},
+  {id:'hb_we_1',name:'周天 深度自我提升（读书/听书/学技能 2-3h）',desc:'[周天休息日日课] · 09:00',icon:'📚',time:'09:00',days:[0],group:'周天休息日日课'},
+  {id:'hb_we_2',name:'周天 副业专注块：上架+素材+数据复盘',desc:'[周天休息日日课] · 14:00',icon:'🚀',time:'14:00',days:[0],group:'周天休息日日课'},
+  {id:'hb_we_3',name:'周天晚 元认知周复盘15分钟 + 下周计划',desc:'[周天休息日日课] · 21:00',icon:'🗓',time:'21:00',days:[0],group:'周天休息日日课'},
+  {id:'hb_we_4',name:'睡眠8h（不可砍）',desc:'[周天休息日日课]',icon:'😴',time:'',days:[0],group:'周天休息日日课'}
 ];
 function defaultState(){
   return {version:1,habits:DEFAULT_HABITS.map(function(h){return Object.assign({},h)}),logs:{},updatedAt:new Date().toISOString()};
@@ -173,8 +188,12 @@ function defaultState(){
 function normalize(o){
   if(!o||typeof o!=='object')return defaultState();
   var s={version:1,habits:Array.isArray(o.habits)?o.habits.filter(function(h){return h&&h.id&&h.name}):[],
-    logs:(o.logs&&typeof o.logs==='object')?o.logs:{},updatedAt:o.updatedAt||''};
-  s.habits.forEach(function(h){if(!h.icon)h.icon='✅';if(!h.desc)h.desc=''});
+    logs:(o.logs&&typeof o.logs==='object')?o.logs:{},updatedAt:o.updatedAt||'',source:o.source||''};
+  s.habits.forEach(function(h){
+    if(!h.icon)h.icon='✅';if(!h.desc)h.desc='';
+    if(!Array.isArray(h.days))h.days=[0,1,2,3,4,5,6];
+    if(!h.time)h.time='';if(!h.group)h.group='';
+  });
   return s;
 }
 function safeParse(txt,label){
@@ -287,15 +306,22 @@ function toggle(hid,ds){
   if(!Object.keys(S.logs[ds]).length)delete S.logs[ds];
   save();render();
 }
+var showAll=false;
+function todayHabits(hs){
+  var dow=new Date().getDay();
+  return hs.filter(function(h){return showAll||!h.days||h.days.indexOf(dow)>=0})
+    .sort(function(a,b){return (a.time||'99:99').localeCompare(b.time||'99:99')});
+}
 function render(){
-  var hs=S.habits||[];
-  $('dateTag').textContent=TODAY;
+  var hs=todayHabits(S.habits||[]);
+  $('dateTag').textContent=TODAY+(showAll?' · 全部':' · 按今日星期命中');
   var doneToday=hs.filter(function(h){return S.logs[TODAY]&&S.logs[TODAY][h.id]}).length;
   var best=hs.reduce(function(m,h){return Math.max(m,bestStreak(h.id))},0);
+  var allHs=S.habits||[];
   var total=0,weekDone=0,weekSlots=0;
   Object.keys(S.logs).forEach(function(d){total+=Object.keys(S.logs[d]||{}).length});
   var last7=[];for(var i=6;i>=0;i--)last7.push(offsetDay(TODAY,-i));
-  last7.forEach(function(d){weekSlots+=hs.length;weekDone+=Object.keys(S.logs[d]||{}).filter(function(k){return hs.some(function(h){return h.id===k})}).length});
+  last7.forEach(function(d){weekSlots+=allHs.length;weekDone+=Object.keys(S.logs[d]||{}).filter(function(k){return allHs.some(function(h){return h.id===k})}).length});
   $('kToday').innerHTML=doneToday+'<small>/'+hs.length+'</small>';
   $('bToday').style.width=(hs.length?doneToday/hs.length*100:0)+'%';
   $('kBest').innerHTML=best+'<small> 天</small>';
@@ -311,6 +337,7 @@ function render(){
     }).join('');
     return '<div class="h-row'+(on?' done':'')+'">'
       +'<div class="chk" data-toggle="'+esc(h.id)+'">'+(on?'✓':'')+'</div>'
+      +(h.time?'<span class="streak" style="font-variant-numeric:tabular-nums">'+esc(h.time)+'</span>':'')
       +'<div class="h-name">'+esc(h.icon)+' '+esc(h.name)+(h.desc?'<div class="desc">'+esc(h.desc)+'</div>':'')+'</div>'
       +'<span class="streak">'+(st>0?'连续 '+st+' 天':'待开始')+'</span>'
       +'<div class="week-dots">'+dots+'</div>'
@@ -374,7 +401,7 @@ function openImport(){
   $('impOver').onclick=function(){$('fileIn').dataset.mode='over';$('fileIn').click()};
 }
 function openSet(){
-  $('modalBody').innerHTML='<h3>同步设置</h3><p>与工作台共用同一份 GitHub Token 与 Gist ID，习惯数据存 habits.json，不影响其他文件。</p>'
+  $('modalBody').innerHTML='<h3>同步设置</h3><p>与工作台共用同一份 GitHub Token（<b>ghp_ 开头</b>）与 Gist ID。<b>注意：小白助理口令 luby2026 不是 GitHub Token</b>，只用于 AI 对话；习惯数据存 habits.json，不影响其他文件。</p>'
     +'<div class="field"><label>GitHub Token</label><input id="tk" type="password" value="'+esc(token())+'"></div>'
     +'<div class="field"><label>Gist ID</label><input id="gi" value="'+esc(gid())+'"></div>'
     +'<div class="row"><button class="btn" id="mClose">取消</button><button class="btn pri" id="mSave">保存并同步</button></div>';
@@ -395,6 +422,8 @@ $('newName').onkeydown=function(e){if(e.key==='Enter')$('addBtn').click()};
 $('csvBtn').onclick=exportCSV;
 $('impBtn').onclick=openImport;
 $('setBtn').onclick=openSet;
+$('allBtn').onclick=function(){showAll=!showAll;this.textContent=showAll?'只看今日':'显示全部';render()};
+$('pullBtn').onclick=function(){if(!enabled()){openSet();return}gistPull(false)};
 $('mask').addEventListener('click',function(e){if(e.target===$('mask'))$('mask').classList.remove('show')});
 $('fileIn').onchange=function(e){
   var f=e.target.files[0];if(!f)return;
