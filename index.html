@@ -140,6 +140,23 @@
   .foot b{color:var(--brand2)}
   .note{font-size:11.5px;color:var(--ink2);line-height:1.6;background:#FFF8F4;
     border:1px dashed #FFD9C5;border-radius:12px;padding:10px 12px;margin-top:10px}
+  /* 驾驶舱升级 */
+  .dash{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+  @media(max-width:560px){.dash{grid-template-columns:1fr}}
+  .tile{background:#FFFBF8;border:1px solid #FFECE0;border-radius:14px;padding:11px 12px}
+  .tile .th{font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:5px}
+  .tile .tv{font-size:17px;font-weight:700;margin-top:5px;font-variant-numeric:tabular-nums}
+  .tile .tv small{font-size:11px;font-weight:500;color:var(--ink2)}
+  .tile .td{font-size:10.5px;color:var(--ink2);margin-top:4px;line-height:1.45}
+  .hb-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+  .hb-chip{font-size:10.5px;background:#fff;border:1px solid var(--line);border-radius:9px;
+    padding:3px 7px;color:var(--ink2)}
+  .hb-chip.done{background:#F0FBF5;border-color:#CDEBDC;color:var(--ok)}
+  .backup{margin-top:10px;background:#FFF8F4;border:1px dashed #FFD9C5;border-radius:12px;
+    padding:9px 12px;font-size:11.5px;color:var(--ink2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .backup .bbtn{margin-left:auto;border:1px solid var(--brand);background:var(--brand);color:#fff;
+    border-radius:9px;font-size:11.5px;padding:5px 10px;cursor:pointer;font-weight:600}
+  .backup .bbtn:hover{background:var(--brand2)}
 
   /* 设置弹窗 */
   .mask{position:fixed;inset:0;background:rgba(0,0,0,.38);display:none;align-items:center;
@@ -185,7 +202,7 @@
 <div class="wrap">
   <div class="top">
     <img class="panda" src="xiaobai-192.png" alt="小白">
-    <div><h1>小白工作台</h1><div class="sub">一个入口 · 待办 / 记账 / 轻体 / 专注 / AI 助理</div></div>
+    <div><h1>小白工作台</h1><div class="sub">一个入口 · 待办 / 记账 / 轻体 / 专注 / 习惯 / 成长 / AI 助理</div></div>
     <div class="top-right">
       <span class="pill"><span class="clock" id="clock">--:--</span></span>
       <span class="pill" id="syncPill" title="共享 Gist 同步状态"><span class="dot" id="syncDot"></span><span id="syncTxt">未配置同步</span></span>
@@ -215,6 +232,23 @@
         <div class="note" id="debtNote">配置同步后自动显示负债余额</div>
       </div>
 
+      <!-- 驾驶舱：习惯 / 专注 / 支出对比 / 备份 -->
+      <div class="card">
+        <div class="hd"><h2>今日驾驶舱</h2><span class="tag">六条主线一屏掌握</span></div>
+        <div class="dash">
+          <div class="tile"><div class="th">🎯 习惯打卡</div><div class="tv" id="kHabit">-</div>
+            <div class="hb-row" id="habitChips"></div></div>
+          <div class="tile"><div class="th">🍅 今日专注</div><div class="tv" id="kFocus">-</div>
+            <div class="td" id="dFocus">番茄钟累计</div></div>
+          <div class="tile"><div class="th">📈 本周支出</div><div class="tv" id="kWeekMoney">-</div>
+            <div class="td" id="dWeekMoney">与上周对比</div></div>
+          <div class="tile"><div class="th">🚀 项目 / 灵感</div><div class="tv" id="kGrowth">-</div>
+            <div class="td" id="dGrowth">成长空间进度</div></div>
+        </div>
+        <div class="backup" id="backupBar"><span id="backupTxt">建议定期导出全量备份</span>
+          <button class="bbtn" id="backupBtn" type="button">⬇ 全量备份</button></div>
+      </div>
+
       <!-- 第二层：今天要做 -->
       <div class="card">
         <div class="hd"><h2>今天要做</h2><span class="tag">按开始时间排序</span></div>
@@ -224,14 +258,16 @@
         <div class="items" id="odList"></div>
       </div>
 
-      <!-- 第三层：原有四个工具一键直达 -->
+      <!-- 第三层：六个工具一键直达 -->
       <div class="card">
-        <div class="hd"><h2>原有工具 · 一键直达</h2><span class="tag">共用同一份 Gist</span></div>
+        <div class="hd"><h2>工具集 · 一键直达</h2><span class="tag">共用同一份 Gist</span></div>
         <div class="tools">
           <div class="tool" data-open="todo"><div class="ic">📋</div><div><div class="tt">待办清单</div><div class="dd">一周计划 · 还款计划</div></div></div>
           <div class="tool" data-open="jizhang"><div class="ic">💰</div><div><div class="tt">记账本</div><div class="dd">收支 · 预算 · 负债</div></div></div>
           <div class="tool" data-open="pomodoro"><div class="ic">🍅</div><div><div class="tt">番茄钟</div><div class="dd">专注计时 · 已并 Gist</div></div></div>
-          <div class="tool" data-open="qingti"><div class="ic">⚖️</div><div><div class="tt">轻体日记</div><div class="dd">饮食 · 体重 · 热量缺口</div></div></div>
+          <div class="tool" data-open="qingti"><div class="ic">⚖️</div><div><div class="tt">轻体日记</div><div class="dd">饮食 · 体重 · 七天食谱</div></div></div>
+          <div class="tool" data-open="habits"><div class="ic">✅</div><div><div class="tt">习惯打卡</div><div class="dd">连续天数 · 7 天热力</div></div></div>
+          <div class="tool" data-open="growth"><div class="ic">🚀</div><div><div class="tt">成长空间</div><div class="dd">项目 · 周复盘 · 灵感</div></div></div>
         </div>
       </div>
     </div>
@@ -258,8 +294,8 @@
   </div>
 
   <div class="foot">
-    数据：<b>共享 Gist 实时读取</b>（todo / jizhang / fitness / pomodoro / butler_push）｜AI：<b>小白助理 Pages Functions</b><br>
-    设置一次 GitHub Token、Gist ID 与小白口令，本工作台与四个工具共用同一份数据
+    数据：<b>共享 Gist 实时读取</b>（todo / jizhang / fitness / pomodoro / habits / growth / butler_push）｜AI：<b>小白助理 Pages Functions</b><br>
+    设置一次 GitHub Token、Gist ID 与小白口令，本工作台与六个工具共用同一份数据；空数据防覆盖 + 损坏保护守护已有记录
   </div>
 </div>
 
@@ -292,12 +328,14 @@ var GIST_API='https://api.github.com/gists/';
 var TOKEN_KEY='ts_gist_token', ID_KEY='ts_gist_id', XB_KEY='xb_token';
 var XB=localStorage.getItem(XB_KEY)||'';
 var SPEAK=false, rec=null, recOn=false;
-var SNAP={tasks:[],records:[],days:{},cfg:{},debts:[],budget:{},pomo:[],push:{}};
+var SNAP={tasks:[],records:[],days:{},cfg:{},debts:[],budget:{},pomo:[],push:{},habits:{},growth:{},raw:{}};
 var META={
-  todo:{title:'📋 待办清单',tag:'Gist 同步 · 多端共享',file:'todo.html?v=7'},
-  jizhang:{title:'💰 记账本',tag:'Gist 同步 · 可导出',file:'jizhang.html?v=11'},
-  pomodoro:{title:'🍅 番茄钟',tag:'Gist 同步 · 专注计时',file:'pomodoro.html'},
-  qingti:{title:'⚖️ 轻体日记',tag:'Gist 同步 · 指标自动推导',file:'qingti.html?v=1'}
+  todo:{title:'📋 待办清单',tag:'Gist 同步 · 多端共享',file:'todo.html?v=8'},
+  jizhang:{title:'💰 记账本',tag:'Gist 同步 · 可导出 CSV',file:'jizhang.html?v=12'},
+  pomodoro:{title:'🍅 番茄钟',tag:'Gist 同步 · 专注计时',file:'pomodoro.html?v=2'},
+  qingti:{title:'⚖️ 轻体日记',tag:'Gist 同步 · 七天食谱',file:'qingti.html?v=2'},
+  habits:{title:'✅ 习惯打卡',tag:'Gist 同步 · 连续天数',file:'habits.html?v=1'},
+  growth:{title:'🚀 成长空间',tag:'Gist 同步 · 项目/复盘/灵感',file:'growth.html?v=1'}
 };
 
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
@@ -331,11 +369,13 @@ async function loadGist(){
     var r=await fetch(GIST_API+id,{headers:{Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'}});
     if(!r.ok)throw new Error('HTTP '+r.status);
     var g=await r.json();
-    function pick(n){try{return JSON.parse(g.files[n].content)}catch(e){return null}}
+    function pick(n){try{return g.files[n]&&g.files[n].content!=null?JSON.parse(g.files[n].content):null}catch(e){return null}}
     var t=pick('todo.json')||{}, j=pick('jizhang.json')||{}, f=pick('fitness.json')||{},
-        p=pick('pomodoro.json')||{}, b=pick('butler_push.json')||{};
+        p=pick('pomodoro.json')||{}, b=pick('butler_push.json')||{},
+        h=pick('habits.json')||{}, gr=pick('growth.json')||{};
     SNAP={tasks:t.tasks||[],records:j.records||[],days:f.days||{},cfg:f.cfg||{},
-      debts:j.debts||[],budget:j.budget||{},pomo:p.records||[],push:b};
+      debts:j.debts||[],budget:j.budget||{},pomo:p.records||[],push:b,
+      habits:h,growth:gr,raw:g.files||{}};
     tag.textContent='实时 Gist · '+dateStr(new Date());
   }catch(e){
     tag.textContent='读取失败（点设置检查）';
@@ -438,6 +478,51 @@ function render(){
     var debt=debts.reduce(function(n,d){return n+Number(d.total||0)},0);
     document.getElementById('debtNote').innerHTML='负债余额 <b>¥'+debt.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
       +'</b>（'+debts.length+' 笔）｜月供 ¥5,000 · 30 期至 2029-06 ｜点「记账本」看逐笔明细';
+  }
+
+  /* ===== 驾驶舱：习惯 / 专注 / 支出对比 / 项目 ===== */
+  var hb=(SNAP.habits||{}),hList=hb.habits||[],hLogs=hb.logs||{};
+  var hDone=hList.filter(function(x){return hLogs[ds]&&hLogs[ds][x.id]}).length;
+  document.getElementById('kHabit').innerHTML=hList.length?(hDone+'<small>/'+hList.length+'</small>'):'<small>未配置</small>';
+  document.getElementById('habitChips').innerHTML=hList.length?hList.slice(0,6).map(function(x){
+    var on=!!(hLogs[ds]&&hLogs[ds][x.id]);
+    return '<span class="hb-chip'+(on?' done':'')+'">'+(on?'✓ ':'○ ')+esc((x.name||'').slice(0,9))+'</span>'
+  }).join(''):'<span class="hb-chip">点「习惯打卡」添加</span>';
+
+  var pomo=(SNAP.pomo||[]).filter(function(r){return !r.date||r.date===ds||String(r.ts||'').slice(0,10)===ds});
+  var focusMin=pomo.reduce(function(n,r){return n+(Number(r.min)||0)},0);
+  document.getElementById('kFocus').innerHTML=focusMin+'<small> 分钟</small>';
+  document.getElementById('dFocus').textContent='今日 '+pomo.length+' 段专注 · 累计 '+(SNAP.pomo||[]).length+' 段';
+
+  function weekSum(start,end){
+    return (SNAP.records||[]).filter(function(r){return r.type==='exp'&&r.date>=start&&r.date<=end})
+      .reduce(function(n,r){return n+Number(r.amount||0)},0);
+  }
+  var wStart=dateStr(new Date(now.getFullYear(),now.getMonth(),now.getDate()-((dow+6)%7)));
+  var wEnd=dateStr(new Date(now.getFullYear(),now.getMonth(),now.getDate()+((7-dow)%7)));
+  var pStart=dateStr(new Date(new Date(wStart+'T00:00:00').getTime()-7*86400000));
+  var pEnd=dateStr(new Date(new Date(wStart+'T00:00:00').getTime()-86400000));
+  var thisW=weekSum(wStart,wEnd),lastW=weekSum(pStart,pEnd);
+  document.getElementById('kWeekMoney').innerHTML='¥'+thisW.toFixed(0);
+  document.getElementById('dWeekMoney').textContent='上周 ¥'+lastW.toFixed(0)+' · '
+    +(lastW?((thisW>=lastW?'多':'少')+'花 ¥'+Math.abs(thisW-lastW).toFixed(0)):'无上周数据');
+
+  var gr=SNAP.growth||{},pr=gr.projects||[],idea=gr.ideas||[],rv=gr.reviews||[];
+  var active=pr.filter(function(p){return p.status!=='done'}).length;
+  document.getElementById('kGrowth').innerHTML=active+'<small> 进行中</small>';
+  document.getElementById('dGrowth').textContent='项目 '+pr.length+' · 周复盘 '+rv.length+' · 灵感 '+idea.length;
+
+  var lastBk=Number(localStorage.getItem('ts_last_backup')||0);
+  var daysBk=lastBk?Math.floor((Date.now()-lastBk)/86400000):-1;
+  var bkTxt=document.getElementById('backupTxt');
+  if(!(localStorage.getItem(TOKEN_KEY)&&localStorage.getItem(ID_KEY))){
+    bkTxt.textContent='未配置同步 · 点右上角「设置」填入 Token 与 Gist ID';
+  }else if(daysBk<0){
+    bkTxt.textContent='⚠️ 还没有全量备份记录 · 建议点右侧导出一份 JSON 留底';
+  }else if(daysBk>=7){
+    bkTxt.textContent='⚠️ 距上次全量备份已 '+daysBk+' 天 · 建议重新导出留底';
+  }else{
+    bkTxt.textContent='✅ 上次全量备份：'+new Date(lastBk).toLocaleDateString('zh-CN')+'（'+daysBk+' 天前）· 数据已同步至 Gist';
   }
 }
 
@@ -618,6 +703,30 @@ document.getElementById('fvBack').addEventListener('click',function(){
   window.scrollTo(0,0);
   loadGist();
 });
+
+/* ===== 全量备份导出（只读 Gist，绝不写回） ===== */
+function dl(name,text,mime){
+  var b=new Blob([text],{type:mime||'application/json;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function csvCell(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+document.getElementById('backupBtn').onclick=function(){
+  var tk=localStorage.getItem(TOKEN_KEY)||'',id=localStorage.getItem(ID_KEY)||'';
+  if(!(tk&&id)||!SNAP.raw||!Object.keys(SNAP.raw).length){
+    alert('请先点右上角「设置」配置 Gist 同步并成功读取一次数据');return;
+  }
+  var ds=dateStr(new Date());
+  var files={};Object.keys(SNAP.raw).forEach(function(k){files[k]=SNAP.raw[k].content});
+  dl('小白工作台_全量备份_'+ds+'.json',JSON.stringify({backupAt:new Date().toISOString(),gistId:id,files:files},null,2));
+  var rows=[['日期','时间','类型','分类','金额','账户','备注']].concat((SNAP.records||[]).map(function(r){
+    return [r.date,r.time||'',r.type,r.cat,r.amount,r.account,r.note||''];
+  }));
+  dl('记账明细_'+ds+'.csv','\ufeff'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n'),'text/csv;charset=utf-8');
+  localStorage.setItem('ts_last_backup',String(Date.now()));
+  render();
+  alert('已导出全量 JSON 备份 + 记账明细 CSV。原有数据未做任何改动。');
+};
 
 /* ===== 初始化 ===== */
 setInterval(function(){var n=new Date();document.getElementById('clock').textContent=pad(n.getHours())+':'+pad(n.getMinutes())},30000);
