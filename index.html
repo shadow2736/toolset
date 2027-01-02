@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>小白工作台 · 总览</title>
+<link rel="preconnect" href="https://api.github.com" crossorigin>
 <link rel="apple-touch-icon" sizes="180x180" href="xiaobai-180.png">
 <link rel="manifest" href="app-manifest.json">
 <meta name="theme-color" content="#FF7A45">
@@ -385,36 +386,55 @@ function sparkline(svg, vals, stroke){
   svg.innerHTML='<polyline points="'+pts+'" fill="none" stroke="'+stroke+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
 }
 
-/* ================= 取数（有 Token 走 API，没有则匿名 raw 只读） ================= */
+/* ================= 取数：单次 GitHub API + ETag 条件请求 + 本机缓存秒开 ================= */
 var S = {}; // 数据快照
 var NAMES = ['jizhang.json', 'fitness.json', 'todo.json', 'pomodoro.json'];
+var CACHE_KEY = 'wb_gist_cache_v1';
 
-function getJSONRaw(name, id){
-  return fetch('https://gist.githubusercontent.com/' + GIST_USER + '/' + id + '/raw/' + name + '?t=' + Date.now(), {cache:'no-store'})
-    .then(function(r){ if(!r.ok) throw new Error(name + ' HTTP ' + r.status); return r.json(); });
+function sigOf(c){ return (c.tk ? 't:' : 'a:') + c.id; }
+function readCache(sig){
+  try{
+    var raw = localStorage.getItem(CACHE_KEY);
+    if(!raw) return null;
+    var o = JSON.parse(raw);
+    if(!o || o.sig !== sig || !o.data || o.data.length !== 4) return null;
+    return o;
+  }catch(e){ return null; }
 }
-function getAllApi(tk, id){
+function writeCache(sig, etag, data){
+  try{
+    localStorage.setItem(CACHE_KEY, JSON.stringify({sig: sig, etag: etag || '', ts: Date.now(), data: data}));
+  }catch(e){ /* 配额满就不缓存，不影响使用 */ }
+}
+function parseGistFiles(g){
+  return NAMES.map(function(n){
+    var f = g.files && g.files[n];
+    if(!f || f.content == null) throw new Error('Gist 里缺文件 ' + n);
+    return JSON.parse(f.content);
+  });
+}
+/* 一次请求拿全 4 个文件；带上 ETag 时内容没变会返回 304（0 字节）。超时只管到响应头，大包下载不掐。 */
+function apiFetchGist(c, etag){
+  var headers = {Accept: 'application/vnd.github+json'};
+  if(c.tk) headers.Authorization = 'Bearer ' + c.tk;
+  if(etag) headers['If-None-Match'] = etag;
   var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 10000) : null;
-  var opts = {headers: {Authorization: 'Bearer ' + tk, Accept: 'application/vnd.github+json'}, cache: 'no-store'};
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 15000) : null;
+  var opts = {headers: headers}; // 不写 no-store：让浏览器自己的缓存（max-age=60）也能复用
   if(ctl) opts.signal = ctl.signal;
-  return fetch(GIST_API + id + '?t=' + Date.now(), opts)
-    .then(function(r){ if(timer) clearTimeout(timer);
-      if(r.status === 401) throw new Error('Token 无效或已过期（401）');
-      if(r.status === 404) throw new Error('Gist ID 不存在或无权限（404）');
-      if(!r.ok) throw new Error('GitHub API HTTP ' + r.status);
-      return r.json();
-    }, function(err){
-      if(timer) clearTimeout(timer);
-      throw new Error(err && err.name === 'AbortError' ? '连接 GitHub 超时（10s）' : '连接 GitHub 失败：' + (err && err.message || err));
-    })
-    .then(function(g){
-      return NAMES.map(function(n){
-        var f = g.files && g.files[n];
-        if(!f || !f.content) throw new Error('Gist 里缺文件 ' + n);
-        return JSON.parse(f.content);
-      });
-    });
+  return fetch(GIST_API + encodeURIComponent(c.id), opts).then(function(r){
+    if(timer) clearTimeout(timer);
+    if(r.status === 304) return {notModified: true};
+    if(r.status === 401) throw new Error('Token 无效或已过期（401）');
+    if(r.status === 403) throw new Error('GitHub 拒绝访问或接口限流（403）');
+    if(r.status === 404) throw new Error('Gist ID 不存在或无权限（404）');
+    if(!r.ok) throw new Error('GitHub API HTTP ' + r.status);
+    var et = r.headers.get('ETag') || '';
+    return r.json().then(function(g){ return {notModified: false, etag: et, data: parseGistFiles(g)}; });
+  }, function(err){
+    if(timer) clearTimeout(timer);
+    throw new Error(err && err.name === 'AbortError' ? '连接 GitHub 超时（15 秒）' : '连接 GitHub 失败：' + (err && err.message || err));
+  });
 }
 function setGistPill(authed, text, off){
   $('dotGist').className = 'dot' + (off ? ' off' : '');
@@ -425,50 +445,87 @@ function applyData(a){
   S.jz = a[0]; S.fit = a[1]; S.todo = a[2]; S.pomo = a[3];
   renderAll();
 }
+
 var loadSeq = 0;
 function loadData(){
-  var c = gistCfg();
-  var my = ++loadSeq; // 只让最后一次读取生效，避免旧请求晚到覆盖新状态
-  $('loadTag').className = 'demo-tag';
-  $('loadTag').textContent = '正在读取共享 Gist…';
-  $('dotGist').className = 'dot';
-  $('pillGist').textContent = '读取中…';
+  var c = gistCfg(), sig = sigOf(c);
+  var my = ++loadSeq; // 只让最后一次读取生效
   function stale(){ return my !== loadSeq; }
-  function fallbackAnon(msg){
-    return Promise.all(NAMES.map(function(n){ return getJSONRaw(n, GIST_ID_DEFAULT); })).then(function(a){
-      if(stale()) return;
-      applyData(a);
-      setGistPill(false, 'Token 失败 · 已回退匿名', true);
-      $('syncTxt').innerHTML = 'Token 读取失败：' + esc(msg) + '<br>已回退匿名只读 · 点「设置」检查';
-      $('loadTag').textContent = 'Token 读取失败（' + msg + '），当前为默认 Gist 匿名只读';
-    });
-  }
-  var p;
-  if(c.tk){
-    p = getAllApi(c.tk, c.id).then(function(a){
-      if(stale()) return;
-      applyData(a);
-      setGistPill(true, 'Gist 已授权同步');
-      $('loadTag').textContent = '数据实时读取自共享 Gist（GitHub Token 鉴权 · 只读视图）';
-    }).catch(function(e){
-      if(stale()) return;
-      return fallbackAnon(e.message);
-    });
+  var cache = readCache(sig);
+
+  if(cache){
+    // 有缓存：先用上次数据秒开，后台再核对有没有新内容
+    applyData(cache.data);
+    setGistPill(!!c.tk, '缓存秒开 · 核对中…');
+    $('loadTag').className = 'demo-tag';
+    $('loadTag').textContent = '已用本机缓存秒开，正在后台核对共享 Gist…';
   } else {
-    p = Promise.all(NAMES.map(function(n){ return getJSONRaw(n, GIST_ID_DEFAULT); })).then(function(a){
+    $('loadTag').className = 'demo-tag';
+    $('loadTag').textContent = '正在读取共享 Gist…';
+    setGistPill(!!c.tk, '读取中…');
+  }
+
+  function showSyncFail(msg){
+    return function(){
       if(stale()) return;
-      applyData(a);
-      setGistPill(false, 'Gist 匿名只读');
-      $('loadTag').textContent = '数据实时读取自共享 Gist（匿名只读 · 点右上角「设置」可填 Token / Gist ID / 小白口令）';
+      if(cache){
+        setGistPill(false, '离线 · 显示上次数据', true);
+        $('syncTxt').innerHTML = '同步失败：' + esc(msg) + '<br>当前显示本机缓存（上次同步 ' + fmtCacheTime(cache.ts) + '）';
+        $('loadTag').textContent = '后台同步失败（' + msg + '），当前显示上次缓存数据';
+      } else {
+        $('loadTag').textContent = 'Gist 读取失败：' + msg + '（稍后刷新重试，或点设置检查 Token）';
+        $('loadTag').className = 'demo-tag err';
+        $('dotGist').className = 'dot off';
+        $('pillGist').textContent = '读取失败';
+      }
+    };
+  }
+  function okPill(){ setGistPill(!!c.tk, c.tk ? 'Gist 已授权同步' : 'Gist 已同步'); }
+
+  // 带 Token 却失败时，降级成匿名 API 再试一次（公开 Gist 不需要 Token）
+  function fallbackAnon(firstMsg){
+    if(!c.tk) return Promise.reject(new Error(firstMsg));
+    return apiFetchGist({tk: '', id: c.id}, '').then(function(res){
+      if(stale()) return;
+      applyData(res.data);
+      writeCache(sig, '', res.data);
+      setGistPill(false, 'Token 失败 · 已降级匿名', true);
+      $('syncTxt').innerHTML = 'Token 读取失败：' + esc(firstMsg) + '<br>已降级匿名读取 · 点「设置」检查';
+      $('loadTag').textContent = 'Token 读取失败（' + firstMsg + '），已用匿名方式读到公开 Gist';
     });
   }
-  return p.catch(function(e){
+
+  return apiFetchGist(c, cache ? cache.etag : '').then(function(res){
     if(stale()) return;
-    $('loadTag').textContent = 'Gist 读取失败：' + e.message + '（请稍后刷新，或点设置检查 Token）';
-    $('loadTag').className = 'demo-tag err';
-    $('dotGist').className = 'dot off';
-    $('pillGist').textContent = '读取失败';
+    if(res.notModified){
+      if(cache){
+        cache.ts = Date.now();
+        writeCache(sig, cache.etag, cache.data);
+      }
+      okPill();
+      $('loadTag').textContent = '数据实时读取自共享 Gist（' + (c.tk ? 'GitHub Token 鉴权' : '只读视图') + ' · 内容无变化，走 304 省流量）';
+      return;
+    }
+    applyData(res.data);
+    writeCache(sig, res.etag, res.data);
+    okPill();
+    $('loadTag').textContent = c.tk
+      ? '数据实时读取自共享 Gist（GitHub Token 鉴权 · 只读视图）'
+      : '数据实时读取自共享 Gist（只读视图 · 点右上角「设置」可填 Token / Gist ID / 小白口令）';
+  }).catch(function(e){
+    if(stale()) return;
+    return fallbackAnon(e.message).catch(function(e){
+      if(stale()) return;
+      showSyncFail(e.message)();
+    });
   });
+}
+function fmtCacheTime(ts){
+  try{
+    var d = new Date(ts), n = new Date();
+    var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return (d.toDateString() === n.toDateString()) ? ('今天 ' + hm) : ((d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm);
+  }catch(e){ return ''; }
 }
 
 /* ================= 口径 ================= */
