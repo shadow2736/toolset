@@ -228,6 +228,7 @@
       <div class="card">
         <div class="hd"><h2>原有工具 · 一键直达</h2><span class="tag">共用同一份 Gist</span></div>
         <div class="tools">
+          <div class="tool" data-open="workbench"><div class="ic">📊</div><div><div class="tt">小白工作台</div><div class="dd">图表总览 · 实时 Gist</div></div></div>
           <div class="tool" data-open="todo"><div class="ic">📋</div><div><div class="tt">待办清单</div><div class="dd">一周计划 · 还款计划</div></div></div>
           <div class="tool" data-open="jizhang"><div class="ic">💰</div><div><div class="tt">记账本</div><div class="dd">收支 · 预算 · 负债</div></div></div>
           <div class="tool" data-open="pomodoro"><div class="ic">🍅</div><div><div class="tt">番茄钟</div><div class="dd">专注计时 · 已并 Gist</div></div></div>
@@ -294,6 +295,7 @@ var XB=localStorage.getItem(XB_KEY)||'';
 var SPEAK=false, rec=null, recOn=false;
 var SNAP={tasks:[],records:[],days:{},cfg:{},debts:[],budget:{},pomo:[],push:{}};
 var META={
+  workbench:{title:'📊 小白工作台',tag:'Gist 实时 · 图表总览',file:'workbench.html'},
   todo:{title:'📋 待办清单',tag:'Gist 同步 · 多端共享',file:'todo.html?v=7'},
   jizhang:{title:'💰 记账本',tag:'Gist 同步 · 可导出',file:'jizhang.html?v=11'},
   pomodoro:{title:'🍅 番茄钟',tag:'Gist 同步 · 专注计时',file:'pomodoro.html'},
