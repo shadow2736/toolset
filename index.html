@@ -162,6 +162,24 @@
   .askpanel .qa b{color:var(--brand2)}
   .askpanel .qs{margin-top:8px;font-size:11px;color:var(--ink2)}
   @media(max-width:760px){.askpanel{right:14px;left:14px;top:auto;bottom:16px;width:auto}}
+
+  /* 工具内嵌视图：全屏 iframe + 顶部返回栏 */
+  .frame-view{display:none;position:fixed;inset:0;background:#fff;flex-direction:column;z-index:90}
+  .frame-view.show{display:flex}
+  .fv-bar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);
+    background:#fff;flex:0 0 auto;box-shadow:0 1px 6px rgba(120,70,40,.06)}
+  .fv-back{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:8px 15px;
+    cursor:pointer;font-size:14px;color:var(--ink);transition:.15s;font-family:inherit}
+  .fv-back:hover{background:#FFF6F0;border-color:var(--brand);color:var(--brand)}
+  .fv-title{font-weight:600;font-size:16px;color:var(--ink)}
+  .fv-tag{margin-left:auto;font-size:12px;color:var(--ink2);background:#FAF5F1;padding:5px 11px;border-radius:20px;white-space:nowrap}
+  .fv-frame{width:100%;flex:1 1 auto;border:0;background:#fff;display:block}
+  @media(max-width:760px){
+    .fv-bar{padding:8px 10px;gap:8px}
+    .fv-back{padding:7px 11px;font-size:13px}
+    .fv-title{font-size:14px}
+    .fv-tag{display:none}
+  }
 </style>
 </head>
 <body>
@@ -170,11 +188,11 @@
   <!-- 侧栏 -->
   <div class="side">
     <div class="brand"><img src="xiaobai-192.png" alt="小白"><div><b>小白工作台</b><div class="v">图表版 · 实时 Gist</div></div></div>
-    <div class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>总览工作台</div>
-    <a class="nav" href="todo.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>待办清单<span class="n" id="navTodo">–</span></a>
-    <a class="nav" href="jizhang.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>记账本</a>
-    <a class="nav" href="qingti.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21c-5-3-8-6.5-8-10a5 5 0 0 1 8-4 5 5 0 0 1 8 4c0 3.5-3 7-8 10z"/></svg>轻体日记</a>
-    <a class="nav" href="pomodoro.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>番茄钟</a>
+    <div class="nav on" data-wb="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>总览工作台</div>
+    <a class="nav" href="todo.html" data-open="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>待办清单<span class="n" id="navTodo">–</span></a>
+    <a class="nav" href="jizhang.html" data-open="jizhang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>记账本</a>
+    <a class="nav" href="qingti.html" data-open="qingti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21c-5-3-8-6.5-8-10a5 5 0 0 1 8-4 5 5 0 0 1 8 4c0 3.5-3 7-8 10z"/></svg>轻体日记</a>
+    <a class="nav" href="pomodoro.html" data-open="pomodoro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>番茄钟</a>
     <a class="nav" href="https://xiaobai-butler.pages.dev" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 1 0-3 6l3 1z"/><path d="M9 11h6M9 14h4"/></svg>小白助理</a>
     <div class="sp"></div>
     <div class="me"><b>同步状态</b><br><span id="syncTxt">正在读取共享 Gist…</span><br><span id="aiTxt">写操作请回各自工具 / 小白助理</span></div>
@@ -294,6 +312,16 @@
       口径：支出＝不含「还款 / 副业进货(side)」的日常支出 · 零花日预算 ¥40 · 月生活费预算 ¥1,500 · 热量目标 1600 kcal / 蛋白 90g
     </div>
   </div>
+</div>
+
+<!-- 工具内嵌视图（带返回工作台栏） -->
+<div class="frame-view" id="frameView">
+  <div class="fv-bar">
+    <button class="fv-back" id="fvBack" type="button">← 返回工作台</button>
+    <span class="fv-title" id="fvTitle">工具</span>
+    <span class="fv-tag" id="fvTag"></span>
+  </div>
+  <iframe class="fv-frame" id="fvFrame" src="about:blank" title="tool"></iframe>
 </div>
 
 <!-- 设置弹窗：Gist Token / Gist ID / 小白口令 -->
@@ -955,6 +983,59 @@ function goAsk(){
 $('askBtn').onclick = goAsk;
 $('askInput').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ goAsk(); } });
 window.XB_READY = true;
+
+/* ================= 工具内嵌视图（点侧栏不离开工作台，左上角可返回） ================= */
+var FV_META = {
+  todo:{title:'待办清单', tag:'Gist 同步 · 多端共享', file:'todo.html'},
+  jizhang:{title:'记账本', tag:'Gist 同步 · 可导出', file:'jizhang.html'},
+  qingti:{title:'轻体日记', tag:'Gist 同步 · 指标自动推导', file:'qingti.html'},
+  pomodoro:{title:'番茄钟', tag:'Gist 同步 · 专注计时', file:'pomodoro.html'}
+};
+var fv = $('frameView'), fvFrame = $('fvFrame');
+function setNavOn(k){
+  document.querySelectorAll('.side .nav').forEach(function(a){
+    if(a.hasAttribute('data-open')) a.classList.toggle('on', a.getAttribute('data-open') === k);
+    else if(a.hasAttribute('data-wb')) a.classList.toggle('on', k === '');
+  });
+}
+function setHash(k){
+  try{ history.replaceState(null, '', k ? ('#' + k) : (location.pathname + location.search)); }catch(e){}
+}
+function closeTool(){
+  if(!fv.classList.contains('show')) return;
+  fv.classList.remove('show');
+  fvFrame.src = 'about:blank';
+  document.body.style.overflow = '';
+  setNavOn('');
+  setHash('');
+  loadData(); // 工具里可能刚记过账/改过待办，回来顺手刷新一次
+}
+function openTool(k){
+  var m = FV_META[k]; if(!m) return;
+  $('fvTitle').textContent = m.title;
+  $('fvTag').textContent = m.tag;
+  fvFrame.src = m.file;
+  fv.classList.add('show');
+  document.body.style.overflow = 'hidden';
+  setNavOn(k);
+  setHash(k);
+}
+document.querySelectorAll('.side .nav[data-open]').forEach(function(a){
+  a.addEventListener('click', function(e){
+    if(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // 允许新标签打开
+    e.preventDefault();
+    openTool(a.getAttribute('data-open'));
+  });
+});
+$('fvBack').onclick = closeTool;
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape' && fv.classList.contains('show')) closeTool();
+});
+// 直接带 #todo 等锚点打开（或刷新）时，直接进入对应工具
+(function(){
+  var h = (location.hash || '').replace('#','');
+  if(FV_META[h]) openTool(h);
+})();
 
 /* 启动 */
 loadData();
