@@ -133,6 +133,35 @@
     .tl{height:104px}
     .tl .lbl .nm{font-size:10px}
   }
+
+  /* 设置弹窗 + 提问浮层 */
+  .pill.set{cursor:pointer;user-select:none;transition:.15s}
+  .pill.set:hover{border-color:var(--brand);color:var(--brand)}
+  .pill svg{width:13px;height:13px}
+  .mask{position:fixed;inset:0;background:rgba(45,42,51,.38);display:none;align-items:center;justify-content:center;z-index:80;padding:18px}
+  .mask.show{display:flex}
+  .modal{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:420px;box-shadow:0 18px 46px rgba(0,0,0,.2)}
+  .modal h3{font-size:16px;margin-bottom:8px}
+  .modal p{font-size:12px;color:var(--ink2);line-height:1.6;margin-bottom:12px}
+  .modal .field{margin-bottom:10px}
+  .modal .field label{display:block;font-size:12px;color:var(--ink);margin-bottom:5px;font-weight:600}
+  .modal input{width:100%;padding:10px 12px;border:1px solid #EDE3DC;border-radius:11px;font-size:14px;box-sizing:border-box;outline:0}
+  .modal input:focus{border-color:var(--brand)}
+  .modal .status{font-size:11.5px;color:var(--ink2);margin:6px 0 12px;min-height:16px;line-height:1.5}
+  .modal .row{display:flex;gap:9px}
+  .modal .btn{flex:1;padding:10px;border-radius:11px;border:1px solid #EDE3DC;background:#FAF6F3;font-size:13.5px;cursor:pointer}
+  .modal .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .askpanel{position:fixed;right:22px;top:74px;width:360px;max-width:calc(100vw - 28px);background:#fff;border:1px solid var(--line);
+    border-radius:16px;box-shadow:0 18px 46px rgba(120,70,40,.18);padding:14px 15px;z-index:70;display:none;font-size:13.5px;line-height:1.7}
+  .askpanel.show{display:block}
+  .askpanel .qh{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+  .askpanel .qh b{font-size:12px;color:var(--brand2)}
+  .askpanel .qh .x{margin-left:auto;cursor:pointer;color:var(--ink2);font-size:16px;line-height:1;padding:2px 4px}
+  .askpanel .qm{color:var(--ink2);font-size:12.5px;margin-bottom:6px}
+  .askpanel .qa{color:var(--ink);white-space:pre-wrap;word-break:break-word}
+  .askpanel .qa b{color:var(--brand2)}
+  .askpanel .qs{margin-top:8px;font-size:11px;color:var(--ink2)}
+  @media(max-width:760px){.askpanel{right:14px;left:14px;top:auto;bottom:16px;width:auto}}
 </style>
 </head>
 <body>
@@ -162,6 +191,7 @@
       <div class="hd-right">
         <span class="pill"><span class="dot" id="dotGist"></span><span id="pillGist">Gist 实时同步</span></span>
         <span class="pill"><span class="dot"></span><span id="pillTime">–</span></span>
+        <span class="pill set" id="setBtn" title="配置 GitHub Token / Gist ID / 小白口令"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z"/></svg>设置</span>
         <div class="ask"><input id="askInput" placeholder="问小白，去小白助理…"><button id="askBtn">发送</button></div>
       </div>
     </div>
@@ -266,10 +296,39 @@
   </div>
 </div>
 
+<!-- 设置弹窗：Gist Token / Gist ID / 小白口令 -->
+<div class="mask" id="mask">
+  <div class="modal">
+    <h3>工作台设置</h3>
+    <p>一次填完，本页与待办 / 记账 / 轻体 / 番茄钟共用同一份 Gist（同源 localStorage）；小白口令仅存本机浏览器。全部留空则走默认共享 Gist 的匿名只读。</p>
+    <div class="field"><label>GitHub Token（需 gist 权限）</label><input id="syncToken" type="password" placeholder="ghp_... 或 github_pat_..."></div>
+    <div class="field"><label>Gist ID（留空 = 用默认共享 Gist）</label><input id="syncGistId" placeholder="默认 e8f1f414...89d52"></div>
+    <div class="field"><label>小白助理访问口令</label><input id="xbToken" type="password" placeholder="与手机端小白 PWA 相同"></div>
+    <div class="status" id="setStatus">配置仅保存在本机浏览器，不会上传。</div>
+    <div class="row"><button class="btn" id="mClear">清空配置</button><button class="btn" id="mClose">取消</button><button class="btn pri" id="mSave">保存并刷新</button></div>
+  </div>
+</div>
+
+<!-- 提问浮层 -->
+<div class="askpanel" id="askPanel">
+  <div class="qh"><b>小白</b><span class="x" id="askX">×</span></div>
+  <div class="qm" id="askQ"></div>
+  <div class="qa" id="askA"></div>
+  <div class="qs" id="askS"></div>
+</div>
+
 <script>
 /* ================= 配置 ================= */
-var GIST_USER = 'shadow2736', GIST_ID = 'e8f1f4141815320beeccf3058cc89d52';
-var RAW = 'https://gist.githubusercontent.com/' + GIST_USER + '/' + GIST_ID + '/raw/';
+var GIST_USER = 'shadow2736', GIST_ID_DEFAULT = 'e8f1f4141815320beeccf3058cc89d52';
+var RAW = 'https://gist.githubusercontent.com/' + GIST_USER + '/' + GIST_ID_DEFAULT + '/raw/';
+var GIST_API = 'https://api.github.com/gists/';
+var TOKEN_KEY = 'ts_gist_token', ID_KEY = 'ts_gist_id', XB_KEY = 'xb_token'; // 与四个子工具同 key，互相共用
+var XB = localStorage.getItem(XB_KEY) || '';
+function gistCfg(){
+  var tk = (localStorage.getItem(TOKEN_KEY) || '').trim();
+  var id = (localStorage.getItem(ID_KEY) || '').trim() || GIST_ID_DEFAULT;
+  return {tk: tk, id: id};
+}
 var DAILY_BUDGET = 40;        // 零花日预算（元/天，不含还款与副业进货）
 var LIVING_BUDGET = 1500;     // 月生活费预算（含交通）
 var KCAL_TARGET = 1600;       // 每日热量目标
@@ -298,24 +357,91 @@ function sparkline(svg, vals, stroke){
   svg.innerHTML='<polyline points="'+pts+'" fill="none" stroke="'+stroke+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
 }
 
-/* ================= 取数 ================= */
-function getJSON(name){
-  return fetch(RAW+name+'?t='+Date.now(), {cache:'no-store'}).then(function(r){
-    if(!r.ok) throw new Error(name+' HTTP '+r.status);
-    return r.json();
+/* ================= 取数（有 Token 走 API，没有则匿名 raw 只读） ================= */
+var S = {}; // 数据快照
+var NAMES = ['jizhang.json', 'fitness.json', 'todo.json', 'pomodoro.json'];
+
+function getJSONRaw(name, id){
+  return fetch('https://gist.githubusercontent.com/' + GIST_USER + '/' + id + '/raw/' + name + '?t=' + Date.now(), {cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw new Error(name + ' HTTP ' + r.status); return r.json(); });
+}
+function getAllApi(tk, id){
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 10000) : null;
+  var opts = {headers: {Authorization: 'Bearer ' + tk, Accept: 'application/vnd.github+json'}, cache: 'no-store'};
+  if(ctl) opts.signal = ctl.signal;
+  return fetch(GIST_API + id + '?t=' + Date.now(), opts)
+    .then(function(r){ if(timer) clearTimeout(timer);
+      if(r.status === 401) throw new Error('Token 无效或已过期（401）');
+      if(r.status === 404) throw new Error('Gist ID 不存在或无权限（404）');
+      if(!r.ok) throw new Error('GitHub API HTTP ' + r.status);
+      return r.json();
+    }, function(err){
+      if(timer) clearTimeout(timer);
+      throw new Error(err && err.name === 'AbortError' ? '连接 GitHub 超时（10s）' : '连接 GitHub 失败：' + (err && err.message || err));
+    })
+    .then(function(g){
+      return NAMES.map(function(n){
+        var f = g.files && g.files[n];
+        if(!f || !f.content) throw new Error('Gist 里缺文件 ' + n);
+        return JSON.parse(f.content);
+      });
+    });
+}
+function setGistPill(authed, text, off){
+  $('dotGist').className = 'dot' + (off ? ' off' : '');
+  $('pillGist').textContent = text;
+  $('pillGist').setAttribute('data-mode', authed ? 'token' : 'anon');
+}
+function applyData(a){
+  S.jz = a[0]; S.fit = a[1]; S.todo = a[2]; S.pomo = a[3];
+  renderAll();
+}
+var loadSeq = 0;
+function loadData(){
+  var c = gistCfg();
+  var my = ++loadSeq; // 只让最后一次读取生效，避免旧请求晚到覆盖新状态
+  $('loadTag').className = 'demo-tag';
+  $('loadTag').textContent = '正在读取共享 Gist…';
+  $('dotGist').className = 'dot';
+  $('pillGist').textContent = '读取中…';
+  function stale(){ return my !== loadSeq; }
+  function fallbackAnon(msg){
+    return Promise.all(NAMES.map(function(n){ return getJSONRaw(n, GIST_ID_DEFAULT); })).then(function(a){
+      if(stale()) return;
+      applyData(a);
+      setGistPill(false, 'Token 失败 · 已回退匿名', true);
+      $('syncTxt').innerHTML = 'Token 读取失败：' + esc(msg) + '<br>已回退匿名只读 · 点「设置」检查';
+      $('loadTag').textContent = 'Token 读取失败（' + msg + '），当前为默认 Gist 匿名只读';
+    });
+  }
+  var p;
+  if(c.tk){
+    p = getAllApi(c.tk, c.id).then(function(a){
+      if(stale()) return;
+      applyData(a);
+      setGistPill(true, 'Gist 已授权同步');
+      $('loadTag').textContent = '数据实时读取自共享 Gist（GitHub Token 鉴权 · 只读视图）';
+    }).catch(function(e){
+      if(stale()) return;
+      return fallbackAnon(e.message);
+    });
+  } else {
+    p = Promise.all(NAMES.map(function(n){ return getJSONRaw(n, GIST_ID_DEFAULT); })).then(function(a){
+      if(stale()) return;
+      applyData(a);
+      setGistPill(false, 'Gist 匿名只读');
+      $('loadTag').textContent = '数据实时读取自共享 Gist（匿名只读 · 点右上角「设置」可填 Token / Gist ID / 小白口令）';
+    });
+  }
+  return p.catch(function(e){
+    if(stale()) return;
+    $('loadTag').textContent = 'Gist 读取失败：' + e.message + '（请稍后刷新，或点设置检查 Token）';
+    $('loadTag').className = 'demo-tag err';
+    $('dotGist').className = 'dot off';
+    $('pillGist').textContent = '读取失败';
   });
 }
-
-var S = {}; // 数据快照
-
-Promise.all([getJSON('jizhang.json'), getJSON('fitness.json'), getJSON('todo.json'), getJSON('pomodoro.json')])
-  .then(function(a){ S.jz=a[0]; S.fit=a[1]; S.todo=a[2]; S.pomo=a[3]; renderAll(); })
-  .catch(function(e){
-    $('loadTag').textContent='Gist 读取失败：'+e.message+'（请稍后刷新重试）';
-    $('loadTag').className='demo-tag err';
-    $('dotGist').className='dot off';
-    $('pillGist').textContent='读取失败';
-  });
 
 /* ================= 口径 ================= */
 function isSpend(r){return r.type==='exp' && r.cat!=='repay' && r.cat!=='side'}
@@ -424,7 +550,7 @@ function renderAll(){
   $('pillTime').textContent='更新于 '+pad(now.getHours())+':'+pad(now.getMinutes());
   $('syncTxt').innerHTML='实时 Gist · '+now.getMonth()+1+'/'+now.getDate()+' '+pad(now.getHours())+':'+pad(now.getMinutes())+'<br>只读展示';
   $('navTodo').textContent=TD.total?TD.total:'–';
-  $('loadTag').textContent='数据实时读取自共享 Gist · 只读视图（jizhang / fitness / todo / pomodoro）';
+  refreshConnText();
 
   renderKpis(F,FT,TD,DB);
   renderC1(F);
@@ -757,16 +883,81 @@ function renderC9(F,FT,TD,DB){
   else msgs.push('本周近 7 日支出 <b>'+money(F.sum7)+'</b>，比前 7 日 '+money(F.sumPrev7)+' 省 <b>'+money(-diff)+'</b>（↓'+(F.sumPrev7?Math.round(-diff/F.sumPrev7*100):0)+'%）✓；本月已花 '+money(F.mTotal)+'，生活费余额 '+money(Math.max(0,LIVING_BUDGET-F.mTotal))+'。');
   $('c9').innerHTML=msgs.map(function(m){return '<div class="msg">'+m+'</div>'}).join('');
   var chips=['这个月花了多少','本周和上周支出对比','今天吃了多少大卡','还款还剩几期'];
-  $('c9chips').innerHTML=chips.map(function(c){return '<a class="chip" target="_blank" rel="noopener" href="'+XIAOBAI+'/?q='+encodeURIComponent(c)+'">'+c+'</a>'}).join('');
+  $('c9chips').innerHTML=chips.map(function(c){return '<a class="chip" href="'+XIAOBAI+'/?q='+encodeURIComponent(c)+'" onclick="if(XB){askXB(this.textContent);return false;}return true;">'+c+'</a>'}).join('');
 }
 
-/* 顶部输入框 → 小白助理 */
-function goAsk(){
-  var v=($('askInput').value||'').trim();
-  window.open(XIAOBAI+(v? '/?q='+encodeURIComponent(v):''), '_blank');
+
+/* ================= 连接状态文案 ================= */
+function refreshConnText(){
+  $('aiTxt').textContent = XB ? '小白口令已配置 · 顶部可直接提问' : '未填小白口令 · 点「设置」或去小白助理';
 }
-$('askBtn').onclick=goAsk;
-$('askInput').addEventListener('keydown', function(e){ if(e.key==='Enter'){ goAsk(); } });
+
+/* ================= 设置弹窗 ================= */
+var mask = $('mask');
+function openSet(hint){
+  $('syncToken').value = localStorage.getItem(TOKEN_KEY) || '';
+  $('syncGistId').value = localStorage.getItem(ID_KEY) || '';
+  $('xbToken').value = XB;
+  $('setStatus').textContent = hint || '配置仅保存在本机浏览器，不会上传。Token 留空 = 匿名只读默认共享 Gist。';
+  mask.classList.add('show');
+  setTimeout(function(){ $('syncToken').focus(); }, 50);
+}
+$('setBtn').onclick = function(){ openSet(); };
+$('mClose').onclick = function(){ mask.classList.remove('show'); };
+mask.addEventListener('click', function(e){ if(e.target === mask) mask.classList.remove('show'); });
+$('mClear').onclick = function(){
+  $('syncToken').value = ''; $('syncGistId').value = ''; $('xbToken').value = '';
+  $('setStatus').textContent = '点「保存并刷新」生效：将清空本机配置，回到默认共享 Gist 匿名只读。';
+};
+$('mSave').onclick = function(){
+  var tk = $('syncToken').value.trim(), id = $('syncGistId').value.trim(), xb = $('xbToken').value.trim();
+  if(tk) localStorage.setItem(TOKEN_KEY, tk); else localStorage.removeItem(TOKEN_KEY);
+  if(id) localStorage.setItem(ID_KEY, id); else localStorage.removeItem(ID_KEY);
+  XB = xb; if(xb) localStorage.setItem(XB_KEY, xb); else localStorage.removeItem(XB_KEY);
+  mask.classList.remove('show');
+  refreshConnText();
+  loadData();
+};
+
+/* ================= 顶部提问：有口令直连小白 API，没口令去网页版 ================= */
+function askPanelShow(q){
+  $('askQ').textContent = '你：' + q;
+  $('askA').textContent = '小白思考中…';
+  $('askS').textContent = '';
+  $('askPanel').classList.add('show');
+}
+$('askX').onclick = function(){ $('askPanel').classList.remove('show'); };
+function askXB(text){
+  if(!XB){ openSet('填一次小白口令，就能在这里直接问小白；不填也可以点「发送」去小白助理网页版。'); return; }
+  askPanelShow(text);
+  var h = {'Content-Type': 'application/json', 'X-Butler-Token': XB};
+  fetch(XIAOBAI + '/api/ask?token=' + encodeURIComponent(XB), {method: 'POST', headers: h, body: JSON.stringify({text: text})})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(!d || (d.error && !d.text)){
+        $('askA').textContent = '小白没回上来：' + ((d && d.error) || '未知错误') + '（口令不对的话点设置改一下）';
+        return;
+      }
+      $('askA').innerHTML = esc(d.text || '').replace(/\n/g, '<br>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      $('askS').textContent = d.source ? ('来源：' + d.source) : (d.mode ? ('模式：' + d.mode) : '');
+      if(d.action || d.saved || d.mutation) setTimeout(loadData, 1500);
+    })
+    .catch(function(e){
+      $('askA').textContent = '连不上小白助理（' + e.message + '），稍后重试或去 ' + XIAOBAI + ' 网页版。';
+    });
+}
+function goAsk(){
+  var v = ($('askInput').value || '').trim();
+  if(!v){ openSet(); return; }
+  if(XB){ $('askInput').value = ''; askXB(v); return; }
+  window.open(XIAOBAI + '/?q=' + encodeURIComponent(v), '_blank');
+}
+$('askBtn').onclick = goAsk;
+$('askInput').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ goAsk(); } });
+window.XB_READY = true;
+
+/* 启动 */
+loadData();
 </script>
 </body>
 </html>
